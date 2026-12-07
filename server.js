@@ -1,157 +1,142 @@
-// Shadow Heist JSON lobby server (Godot WebSocketPeer + Render)
-"use strict";
+// Shadow Heist online lobby server
+// Implements the JSON lobby protocol used by main.gd (Godot web build):
+//   client -> server: set_name, create_room, join_room, start_match, leave_room
+//   server -> client: connected, room_created, room_updated, error, left_room
+const WebSocket = require('ws');
+const http = require('http');
 
-const http = require("http");
-const { WebSocketServer, WebSocket } = require("ws");
-const PORT = Number(process.env.PORT || 8080);
-const MAX_PLAYERS = 4;
+const PORT = process.env.PORT || 8080;
 
-const rooms = new Map();
-const clients = new Map();
+// ---------- HTTP (health check for Render) ----------
+const server = http.createServer((req, res) => {
+  const path = (req.url || '/').split('?')[0];
+  if (path === '/health') {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ status: 'ok', activeRooms: rooms.size }));
+  } else if (path === '/' || path === '/status') {
+    res.writeHead(200, { 'Content-Type': 'text/plain' });
+    res.end('Shadow Heist Multiplayer Server is running');
+  } else {
+    res.writeHead(404);
+    res.end('Not found');
+  }
+});
 
-function send(ws, data) {
-  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(data));
-}
-function makeCode() {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+// ---------- Lobby state ----------
+const wss = new WebSocket.Server({ server });
+const rooms = new Map();   // code -> { code, ownerId, state, players: [playerId] }
+const players = new Map();  // playerId -> { id, name, ws, roomCode }
+
+let nextPlayer = 1;
+
+function makeRoomCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let code;
   do {
-    code = Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+    code = '';
+    for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
   } while (rooms.has(code));
   return code;
 }
-function roomView(room) {
+
+function roomSnapshot(room) {
   return {
     code: room.code,
     ownerId: room.ownerId,
     state: room.state,
-    players: room.players.map(p => ({
-      playerId: p.playerId,
-      id: p.playerId,
-      name: p.name
-    }))
+    players: room.players.map((id) => {
+      const p = players.get(id);
+      return { id, name: p ? p.name : 'Player', isOwner: id === room.ownerId };
+    }),
   };
 }
-function broadcastRoom(room, type = "room_updated") {
-  const payload = { type, room: roomView(room) };
-  for (const p of room.players) send(p.ws, payload);
+
+function send(player, data) {
+  if (player && player.ws.readyState === WebSocket.OPEN) {
+    player.ws.send(JSON.stringify(data));
+  }
 }
-function removeFromRoom(client) {
-  if (!client || !client.roomCode) return;
-  const room = rooms.get(client.roomCode);
-  client.roomCode = null;
-  if (!room) return;
-  room.players = room.players.filter(p => p.playerId !== client.id);
+
+function broadcastRoom(room, kind) {
+  const snap = roomSnapshot(room);
+  for (const id of room.players) {
+    send(players.get(id), { type: kind, room: snap });
+  }
+}
+
+function leaveRoom(player) {
+  if (!player.roomCode) return false;
+  const room = rooms.get(player.roomCode);
+  player.roomCode = null;
+  if (!room) return true;
+  room.players = room.players.filter((id) => id !== player.id);
   if (room.players.length === 0) {
     rooms.delete(room.code);
-    return;
+  } else {
+    if (room.ownerId === player.id) room.ownerId = room.players[0];
+    broadcastRoom(room, 'room_updated');
   }
-  if (room.ownerId === client.id) room.ownerId = room.players[0].playerId;
-  broadcastRoom(room);
-}
-function fail(ws, message) {
-  send(ws, { type: "error", message });
+  return true;
 }
 
-const server = http.createServer((req, res) => {
-  if (req.url === "/health" || req.url === "/healthz") {
-    res.writeHead(200, { "Content-Type": "application/json" });
-    return res.end(JSON.stringify({
-      status: "ok",
-      activeRooms: rooms.size,
-      connectedClients: clients.size
-    }));
-  }
-  if (req.url === "/" || req.url === "/status") {
-    res.writeHead(200, { "Content-Type": "text/plain" });
-    return res.end("Shadow Heist Multiplayer Server is running");
-  }
-  res.writeHead(404, { "Content-Type": "text/plain" });
-  res.end("Not found");
-});
+// ---------- WebSocket handling ----------
+wss.on('connection', (ws) => {
+  const id = 'p' + nextPlayer++;
+  const player = { id, name: 'Player', ws, roomCode: null };
+  players.set(id, player);
+  send(player, { type: 'connected', playerId: id });
 
-const wss = new WebSocketServer({ server });
-
-wss.on("connection", ws => {
-  const id = `p_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
-  const client = { id, ws, name: "Player", roomCode: null };
-  clients.set(id, client);
-  send(ws, { type: "connected", playerId: id });
-
-  ws.on("message", raw => {
+  ws.on('message', (raw) => {
     let msg;
-    try { msg = JSON.parse(raw.toString()); }
-    catch { return fail(ws, "Invalid JSON message"); }
-
-    switch (msg.type) {
-      case "set_name": {
-        const name = String(msg.name || "Player").trim().slice(0, 20) || "Player";
-        client.name = name;
-        const room = rooms.get(client.roomCode);
-        if (room) {
-          const player = room.players.find(p => p.playerId === id);
-          if (player) player.name = name;
-          broadcastRoom(room);
-        }
-        break;
+    try {
+      msg = JSON.parse(raw.toString());
+    } catch (e) {
+      return send(player, { type: 'error', message: 'Invalid message.' });
+    }
+    const kind = String(msg.type || '');
+    if (kind === 'set_name') {
+      const name = String(msg.name || '').trim().slice(0, 24);
+      player.name = name || 'Player';
+      if (player.roomCode) {
+        const room = rooms.get(player.roomCode);
+        if (room) broadcastRoom(room, 'room_updated');
       }
-      case "create_room": {
-        removeFromRoom(client);
-        const code = makeCode();
-        const room = {
-          code,
-          ownerId: id,
-          state: "waiting",
-          players: [{ playerId: id, name: client.name, ws }]
-        };
-        rooms.set(code, room);
-        client.roomCode = code;
-        send(ws, { type: "room_created", room: roomView(room) });
-        break;
-      }
-      case "join_room": {
-        const code = String(msg.code || "").trim().toUpperCase();
-        const room = rooms.get(code);
-        if (!room) return fail(ws, "Room not found. Check the code.");
-        if (room.players.length >= MAX_PLAYERS) return fail(ws, "Room is full.");
-        if (room.state !== "waiting") return fail(ws, "Match has already started.");
-        removeFromRoom(client);
-        room.players.push({ playerId: id, name: client.name, ws });
-        client.roomCode = code;
-        broadcastRoom(room);
-        break;
-      }
-      case "start_match": {
-        const room = rooms.get(client.roomCode);
-        if (!room) return fail(ws, "You are not in a room.");
-        if (room.ownerId !== id) return fail(ws, "Only the room owner can start the match.");
-        if (room.players.length < 2) return fail(ws, "At least 2 players are required.");
-        room.state = "starting";
-        broadcastRoom(room);
-        break;
-      }
-      case "leave_room": {
-        const room = rooms.get(client.roomCode);
-        removeFromRoom(client);
-        if (room) broadcastRoom(room);
-        send(ws, { type: "left_room" });
-        break;
-      }
-      default:
-        fail(ws, `Unknown message type: ${String(msg.type || "")}`);
+    } else if (kind === 'create_room') {
+      if (player.roomCode) return send(player, { type: 'error', message: 'You are already in a room.' });
+      const code = makeRoomCode();
+      const room = { code, ownerId: player.id, state: 'lobby', players: [player.id] };
+      rooms.set(code, room);
+      player.roomCode = code;
+      send(player, { type: 'room_created', room: roomSnapshot(room) });
+    } else if (kind === 'join_room') {
+      if (player.roomCode) return send(player, { type: 'error', message: 'You are already in a room.' });
+      const code = String(msg.code || '').trim().toUpperCase();
+      const room = rooms.get(code);
+      if (!room) return send(player, { type: 'error', message: 'Room not found. Check the code.' });
+      if (room.players.length >= 4) return send(player, { type: 'error', message: 'Room is full (4/4).' });
+      room.players.push(player.id);
+      player.roomCode = code;
+      broadcastRoom(room, 'room_updated');
+    } else if (kind === 'start_match') {
+      const room = rooms.get(player.roomCode);
+      if (!room) return send(player, { type: 'error', message: 'You are not in a room.' });
+      if (room.ownerId !== player.id) return send(player, { type: 'error', message: 'Only the host can start.' });
+      room.state = 'playing';
+      broadcastRoom(room, 'room_updated');
+    } else if (kind === 'leave_room') {
+      leaveRoom(player);
+      send(player, { type: 'left_room' });
     }
   });
 
-  ws.on("close", () => {
-    removeFromRoom(client);
-    clients.delete(id);
+  ws.on('close', () => {
+    leaveRoom(player);
+    players.delete(id);
   });
-  ws.on("error", () => {
-    removeFromRoom(client);
-    clients.delete(id);
-  });
+
+  ws.on('error', () => {});
 });
 
-server.listen(PORT, "0.0.0.0", () => {
-  console.log(`SHADOW_HEIST_JSON_LOBBY_READY port=${PORT}`);
+server.listen(PORT, () => {
+  console.log('Shadow Heist lobby server listening on port ' + PORT);
 });
