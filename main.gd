@@ -1406,8 +1406,8 @@ func _build_ui() -> void:
 	menu_box.add_child(HSeparator.new())
 	menu_box.add_child(_mk_label("Server address (PC: IP, browser: WebSocket URL):", 14))
 	ip_edit = LineEdit.new()
-	ip_edit.text = "wss://shadow-heist-game-server-0ppt.onrender.com" if OS.has_feature("web") else "127.0.0.1"
-	ip_edit.placeholder_text = "wss://shadow-heist-game-server-0ppt.onrender.com" if OS.has_feature("web") else "127.0.0.1"
+	ip_edit.text = "wss://shadow-heist-game-server-sg.onrender.com" if OS.has_feature("web") else "127.0.0.1"
+	ip_edit.placeholder_text = "wss://shadow-heist-game-server-sg.onrender.com" if OS.has_feature("web") else "127.0.0.1"
 	ip_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu_box.add_child(ip_edit)
 	menu_box.add_child(_mk_label("Your name:", 14))
