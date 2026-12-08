@@ -1872,6 +1872,8 @@ func _on_server_disconnected() -> void:
 func _broadcast_lobby() -> void:
 	var info := {}
 	for id in players:
+		if _is_dedicated_server() and id == 1:
+			continue  # the dedicated server's own slot is never shown to players
 		info[id] = [players[id].team, str(players[id].get("name", ""))]
 	rpc_lobby.rpc(info, mode, mission, level_idx)
 	_refresh_lobby()
@@ -2134,6 +2136,8 @@ func _server_start_round() -> void:
 	else:
 		_announce("First team to bring the shard home wins!")
 	for bid in players:
+		if _is_dedicated_server() and bid == 1:
+			continue
 		_announce("%s rolled %s!" % [_pname(bid), BUFFS[players[bid].buff].name])
 
 
