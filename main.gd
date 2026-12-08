@@ -1746,7 +1746,8 @@ func _wep_name(p: Dictionary, w: int) -> String:
 func _on_peer_connected(id: int) -> void:
 	if not is_host:
 		return
-	if phase != Phase.LOBBY or players.size() >= MAX_PLAYERS:
+	var cap := MAX_PLAYERS + (1 if _is_dedicated_server() else 0)
+	if phase != Phase.LOBBY or players.size() >= cap:
 		multiplayer.multiplayer_peer.disconnect_peer(id)
 		return
 	var team := 0
@@ -1789,6 +1790,9 @@ func _on_peer_disconnected(id: int) -> void:
 			_broadcast_lobby()
 		elif phase == Phase.PLAYING:
 			_announce("%s left the heist." % nm)
+	if _is_dedicated_server() and players.size() <= 1 and phase != Phase.LOBBY:
+		_set_phase(Phase.LOBBY)
+		_broadcast_lobby()
 
 
 func _on_connected_to_server() -> void:
@@ -1839,7 +1843,7 @@ func rpc_lobby(info: Dictionary, p_mode: int, p_mission: int, p_level: int) -> v
 	var want := int(floor(p_mission / 3.0)) if p_mode == 1 else p_level
 	if want != level_idx:
 		_load_level(want)
-	if phase == Phase.MENU:
+	if phase == Phase.MENU or phase == Phase.WON:
 		_set_phase(Phase.LOBBY)
 	_refresh_lobby()
 
@@ -2168,6 +2172,16 @@ func _end_round(team: int) -> void:
 	_set_phase(Phase.WON)
 	rpc_end.rpc(team)
 	rpc_fx.rpc(8, Vector2.ZERO, 0.0)
+	_dedicated_after_round()
+
+
+func _dedicated_after_round() -> void:
+	if not _is_dedicated_server():
+		return
+	await get_tree().create_timer(10.0).timeout
+	if _is_dedicated_server() and (phase == Phase.WON or phase == Phase.LOST):
+		_set_phase(Phase.LOBBY)
+		_broadcast_lobby()
 
 
 # =========================================================================
