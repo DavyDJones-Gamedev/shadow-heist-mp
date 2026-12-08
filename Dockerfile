@@ -15,7 +15,7 @@ RUN curl -fsSL -o godot.zip https://github.com/godotengine/godot/releases/downlo
 RUN mkdir -p /root/.local/share/godot/export_templates/4.7.2.stable \
     && curl -fsSL -o /tmp/templates.tpz https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz \
     && cd /tmp && unzip -q templates.tpz \
-    && cp templates/web_release.zip /root/.local/share/godot/export_templates/4.7.2.stable/ \
+    && cp templates/web_release.zip templates/web_nothreads_release.zip templates/web_nothreads_debug.zip /root/.local/share/godot/export_templates/4.7.2.stable/ \
     && rm -rf /tmp/templates /tmp/templates.tpz
 
 # Game project files
