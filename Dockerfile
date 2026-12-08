@@ -23,7 +23,7 @@ COPY project.godot main.tscn main.gd main.gd.uid icon.svg export_presets.cfg ./
 
 # Build the web export into /site
 RUN ./godot --headless --import || true
-RUN ./godot --headless --export-release "Web" /site/index.html
+RUN mkdir -p /site && ./godot --headless --export-release "Web" /site/index.html
 
 # Front proxy: serves /site and forwards websockets to the Godot server
 COPY proxy.js /proxy/proxy.js
