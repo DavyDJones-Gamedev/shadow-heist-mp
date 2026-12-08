@@ -1,23 +1,54 @@
-// Tiny front proxy: answers Render health checks over HTTP and forwards
-// WebSocket upgrades to the Godot dedicated server on 127.0.0.1:GAME_PORT.
+// Front proxy for the Shadow Heist game server.
+// - Serves the Godot web export from /site over HTTP
+// - Answers Render health checks
+// - Forwards WebSocket upgrades to the Godot dedicated server on 127.0.0.1:GAME_PORT
 const http = require('http');
 const net = require('net');
+const fs = require('fs');
+const path = require('path');
 
 const PORT = process.env.PORT || 8080;
 const GAME_PORT = process.env.GAME_PORT || 9999;
+const SITE_DIR = '/site';
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript',
+  '.wasm': 'application/wasm',
+  '.pck': 'application/octet-stream',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+  '.css': 'text/css',
+  '.json': 'application/json',
+  '.ico': 'image/x-icon',
+  '.worklet.js': 'application/javascript'
+};
 
 const server = http.createServer((req, res) => {
-  const path = (req.url || '/').split('?')[0];
-  if (path === '/health') {
+  const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
+  if (urlPath === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ status: 'ok' }));
-  } else if (path === '/' || path === '/status') {
-    res.writeHead(200, { 'Content-Type': 'text/plain' });
-    res.end('Shadow Heist game server is running');
-  } else {
-    res.writeHead(404);
-    res.end('Not found');
+    return res.end(JSON.stringify({ status: 'ok' }));
   }
+  let filePath = path.normalize(path.join(SITE_DIR, urlPath));
+  if (!filePath.startsWith(SITE_DIR)) {
+    res.writeHead(403);
+    return res.end('Forbidden');
+  }
+  try {
+    if (fs.statSync(filePath).isDirectory()) filePath = path.join(filePath, 'index.html');
+  } catch (e) {
+    if (urlPath === '/') filePath = path.join(SITE_DIR, 'index.html');
+  }
+  fs.readFile(filePath, (err, data) => {
+    if (err) {
+      res.writeHead(404);
+      return res.end('Not found');
+    }
+    const ext = path.extname(filePath).toLowerCase();
+    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
+    res.end(data);
+  });
 });
 
 server.on('upgrade', (req, socket, head) => {
@@ -37,5 +68,5 @@ server.on('upgrade', (req, socket, head) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`proxy listening on ${PORT}, forwarding websockets to ${GAME_PORT}`);
+  console.log(`proxy listening on ${PORT}, serving site and forwarding websockets to ${GAME_PORT}`);
 });
