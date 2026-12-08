@@ -268,6 +268,9 @@ var panel: PanelContainer
 var menu_box: VBoxContainer
 var lobby_box: VBoxContainer
 var ip_edit: LineEdit
+var name_edit: LineEdit
+var room_edit: LineEdit
+var my_room_code := ""
 var status_lbl: Label
 var host_btn: Button
 var join_btn: Button
@@ -508,7 +511,18 @@ func _ready() -> void:
 
 
 func _join_ws_server(address: String) -> void:
+	var room_code := ""
+	if room_edit != null:
+		room_code = room_edit.text.strip_edges().to_upper().replace(" ", "")
+	var idx := address.find("/room/")
+	if idx != -1:
+		my_room_code = address.substr(idx + 6).to_upper()
+	elif room_code != "":
+		my_room_code = room_code
+		address = address.trim_suffix("/") + "/room/" + room_code
 	var web_peer := WebSocketMultiplayerPeer.new()
+	if "handshake_timeout" in web_peer:
+		web_peer.handshake_timeout = 60.0
 	var web_err := web_peer.create_client(address)
 	if web_err != OK:
 		print("[CLIENT] Could not connect to %s (error %d)" % [address, web_err])
@@ -538,6 +552,7 @@ func _start_dedicated_server() -> void:
 	my_id = 1
 	players.clear()
 	players[1] = _new_player(0)
+	players[1].name = "Host"
 	_assign_roles()
 	_set_phase(Phase.LOBBY)
 	print("[SERVER] Shadow Heist dedicated server listening on WebSocket port %d" % port)
@@ -1395,6 +1410,19 @@ func _build_ui() -> void:
 	ip_edit.placeholder_text = "wss://shadow-heist-game-server-0ppt.onrender.com" if OS.has_feature("web") else "127.0.0.1"
 	ip_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu_box.add_child(ip_edit)
+	menu_box.add_child(_mk_label("Your name:", 14))
+	name_edit = LineEdit.new()
+	name_edit.text = "Player"
+	name_edit.max_length = 16
+	name_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	menu_box.add_child(name_edit)
+	if OS.has_feature("web"):
+		menu_box.add_child(_mk_label("Room code (friends join with the same code):", 14))
+		room_edit = LineEdit.new()
+		room_edit.placeholder_text = "e.g. CREW42 (empty = main room)"
+		room_edit.max_length = 12
+		room_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		menu_box.add_child(room_edit)
 	join_btn = _mk_button("JOIN ONLINE GAME", _on_join_pressed)
 	menu_box.add_child(join_btn)
 	if OS.has_feature("web"):
@@ -1481,6 +1509,8 @@ func _sub() -> int:
 func _refresh_lobby() -> void:
 	var camp := mode == 1
 	var head := "LOBBY (%d/%d)  -  more players = more guards. Everyone rolls a random buff at the start.\n" % [players.size(), MAX_PLAYERS]
+	if OS.has_feature("web") and my_room_code != "":
+		head += "ROOM CODE: %s  -  share it with your friends!\n" % my_room_code
 	if is_host:
 		if OS.has_feature("web"):
 			head += "Offline browser campaign. Online rooms are joined through the WebSocket server URL."
@@ -1647,7 +1677,7 @@ func _to_menu(text: String) -> void:
 # =========================================================================
 func _new_player(team: int) -> Dictionary:
 	return {
-		"team": team, "idx": 0, "role": 0, "buff": 0, "silencer": false, "cigs": 0, "lighter": false, "fuel": 0.0, "meds": 0, "flame_t": 0.0, "calm": 0.0, "seated": -1, "seat": -1, "veh": -1, "out": false, "pos": Vector2.ZERO, "rpos": Vector2.ZERO,
+		"name": "", "team": team, "idx": 0, "role": 0, "buff": 0, "silencer": false, "cigs": 0, "lighter": false, "fuel": 0.0, "meds": 0, "flame_t": 0.0, "calm": 0.0, "seated": -1, "seat": -1, "veh": -1, "out": false, "pos": Vector2.ZERO, "rpos": Vector2.ZERO,
 		"aim": PI * 0.5, "raim": PI * 0.5, "hp": MAX_HP, "caught": false, "imm": 0.0,
 		"interact": false, "sneak": false, "fire": false, "want_reload": false,
 		"weapon": 0, "last_weapon": 0, "ammo": 10, "ammo2": 4, "drag": -1,
@@ -1699,6 +1729,8 @@ func _pname(id: int) -> String:
 	if not players.has(id):
 		return "Someone"
 	var p = players[id]
+	if str(p.get("name", "")) != "":
+		return str(p.name)
 	if mode == 1:
 		return CREW_NAMES[mini(p.idx, 3)]
 	return "%s %d" % [TEAM_NAME[p.team], p.idx + 1]
@@ -1799,6 +1831,26 @@ func _on_connected_to_server() -> void:
 	my_id = multiplayer.get_unique_id()
 	status_lbl.text = "Connected! Waiting for lobby..."
 	print("[CLIENT] Connected to server as id %d" % my_id)
+	rpc_set_name.rpc_id(1, _my_display_name())
+	if autostart_pending:
+		autostart_pending = false
+		rpc_request_start.rpc_id(1)
+
+
+func _my_display_name() -> String:
+	if name_edit != null and name_edit.text.strip_edges() != "":
+		return name_edit.text.strip_edges().substr(0, 16)
+	return "Player"
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_set_name(p_name: String) -> void:
+	if not is_host:
+		return
+	var id := multiplayer.get_remote_sender_id()
+	if players.has(id):
+		players[id].name = p_name.substr(0, 16)
+		_broadcast_lobby()
 	if autostart_pending:
 		autostart_pending = false
 		rpc_request_start.rpc_id(1)
@@ -1818,7 +1870,7 @@ func _on_server_disconnected() -> void:
 func _broadcast_lobby() -> void:
 	var info := {}
 	for id in players:
-		info[id] = players[id].team
+		info[id] = [players[id].team, str(players[id].get("name", ""))]
 	rpc_lobby.rpc(info, mode, mission, level_idx)
 	_refresh_lobby()
 
@@ -1832,10 +1884,18 @@ func rpc_lobby(info: Dictionary, p_mode: int, p_mission: int, p_level: int) -> v
 		if not info.has(id):
 			players.erase(id)
 	for id in info:
-		if not players.has(id):
-			players[id] = _new_player(info[id])
+		var entry = info[id]
+		var team := 0
+		var pname := ""
+		if entry is Array:
+			team = int(entry[0])
+			pname = str(entry[1])
 		else:
-			players[id].team = info[id]
+			team = int(entry)
+		if not players.has(id):
+			players[id] = _new_player(team)
+		players[id].team = team
+		players[id].name = pname
 	mode = p_mode
 	mission = p_mission
 	my_id = multiplayer.get_unique_id()
