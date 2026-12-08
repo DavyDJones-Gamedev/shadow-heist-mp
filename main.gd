@@ -521,7 +521,9 @@ func _is_dedicated_server() -> bool:
 
 func _start_dedicated_server() -> void:
 	var port := PORT
-	if OS.get_environment("PORT") != "":
+	if OS.get_environment("GAME_PORT") != "":
+		port = int(OS.get_environment("GAME_PORT"))
+	elif OS.get_environment("PORT") != "":
 		port = int(OS.get_environment("PORT"))
 	var peer := WebSocketMultiplayerPeer.new()
 	var err := peer.create_server(port)

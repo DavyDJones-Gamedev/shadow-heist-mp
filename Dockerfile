@@ -1,6 +1,6 @@
 FROM ubuntu:24.04
 
-RUN apt-get update && apt-get install -y --no-install-recommends curl unzip ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends curl unzip ca-certificates nodejs && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /game
 
@@ -14,7 +14,11 @@ COPY project.godot main.tscn main.gd main.gd.uid icon.svg ./
 
 RUN ./godot --headless --import >/dev/null 2>&1 || true
 
-ENV PORT=8080
+COPY proxy.js /proxy/proxy.js
+COPY start.sh /start.sh
+RUN chmod +x /start.sh
+
+ENV GAME_PORT=9999
 EXPOSE 8080
 
-CMD ["./godot", "--headless", "--path", ".", "--", "--server"]
+CMD ["/start.sh"]
