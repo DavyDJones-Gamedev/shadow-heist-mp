@@ -1508,7 +1508,10 @@ func _sub() -> int:
 
 func _refresh_lobby() -> void:
 	var camp := mode == 1
-	var head := "LOBBY (%d/%d)  -  more players = more guards. Everyone rolls a random buff at the start.\n" % [players.size(), MAX_PLAYERS]
+	var ids := players.keys()
+	if OS.has_feature("web") or _is_dedicated_server():
+		ids.erase(1)  # hide the dedicated server's own slot
+	var head := "LOBBY (%d/%d)  -  more players = more guards. Everyone rolls a random buff at the start.\n" % [ids.size(), MAX_PLAYERS]
 	if OS.has_feature("web") and my_room_code != "":
 		head += "ROOM CODE: %s  -  share it with your friends!\n" % my_room_code
 	if is_host:
@@ -1528,11 +1531,10 @@ func _refresh_lobby() -> void:
 		level_btn.text = "Arena: %s  (click to change)" % LEVEL_NAMES[level_idx]
 	team_btn.visible = not camp
 	start_btn.visible = is_host
+	start_btn.text = "START MISSION" if camp else "START MATCH"
 	if not is_host and multiplayer.multiplayer_peer is WebSocketMultiplayerPeer and phase == Phase.LOBBY:
 		start_btn.visible = true
 		start_btn.text = "REQUEST START"
-	start_btn.text = "START MISSION" if camp else "START MATCH"
-	var ids := players.keys()
 	ids.sort_custom(func(a, b): return players[a].idx < players[b].idx)
 	var red := PackedStringArray([("CREW" if camp else "RED TEAM")])
 	var blue := PackedStringArray(["BLUE TEAM"])
