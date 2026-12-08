@@ -151,6 +151,7 @@ const CAMP_OUTRO := [
 var phase: int = Phase.MENU
 var is_host := false
 var my_id := 1
+var autostart_pending := false
 var players := {}
 var guards: Array = []
 var bullets: Array = []
@@ -502,6 +503,8 @@ func _ready() -> void:
 		var join_url := str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('join') || ''"))
 		if join_url != "":
 			_join_ws_server(join_url)
+		if str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('autostart') || ''")) == "1":
+			autostart_pending = true
 
 
 func _join_ws_server(address: String) -> void:
@@ -1388,8 +1391,8 @@ func _build_ui() -> void:
 	menu_box.add_child(HSeparator.new())
 	menu_box.add_child(_mk_label("Server address (PC: IP, browser: WebSocket URL):", 14))
 	ip_edit = LineEdit.new()
-	ip_edit.text = "" if OS.has_feature("web") else "127.0.0.1"
-	ip_edit.placeholder_text = "wss://your-multiplayer-server.example" if OS.has_feature("web") else "127.0.0.1"
+	ip_edit.text = "wss://shadow-heist-game-server-0ppt.onrender.com" if OS.has_feature("web") else "127.0.0.1"
+	ip_edit.placeholder_text = "wss://shadow-heist-game-server-0ppt.onrender.com" if OS.has_feature("web") else "127.0.0.1"
 	ip_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu_box.add_child(ip_edit)
 	join_btn = _mk_button("JOIN ONLINE GAME", _on_join_pressed)
@@ -1792,6 +1795,9 @@ func _on_connected_to_server() -> void:
 	my_id = multiplayer.get_unique_id()
 	status_lbl.text = "Connected! Waiting for lobby..."
 	print("[CLIENT] Connected to server as id %d" % my_id)
+	if autostart_pending:
+		autostart_pending = false
+		rpc_request_start.rpc_id(1)
 
 
 func _on_connection_failed() -> void:
