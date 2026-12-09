@@ -113,38 +113,38 @@ const GW_INTRO := "Sirens everywhere. Home is across town, and the only way into
 const LEVEL_NAMES := ["The Mansion", "The Docks", "The Casino", "The Freighter"]
 
 const CAMP_TITLES := [
-	"ACT I - The Manor: First Night", "ACT I - The Manor: Doubled Guard", "ACT I - The Manor: Last Shard Here",
-	"ACT II - The Docks: Home Waters", "ACT II - The Docks: The Old Foreman", "ACT II - The Docks: Fire Sale",
-	"ACT III - The Casino: Dress Code", "ACT III - The Casino: Double Down", "ACT III - The Casino: Face in the Crowd",
-	"ACT IV - The Freighter: Boarding Night", "ACT IV - The Freighter: Below Decks", "ACT IV - The Freighter: Take the Helm",
+	"ACT I - The Manor: First Night", "ACT I - The Docks: Home Waters", "ACT I - The Casino: Dress Code",
+	"ACT II - The Freighter: Boarding Night", "ACT II - The Bank: Paper House", "ACT II - The Museum: After Hours",
+	"ACT III - The Prison: Cell Block Nine", "ACT III - The Yacht: Black Tide", "ACT III - The Train Depot: Night Freight",
+	"ACT IV - The Penthouse: High Stakes", "ACT IV - The Catacombs: Below Port Hallow", "ACT IV - The Fortress: The Last Score",
 ]
 const CAMP_INTRO := [
 	"Port Hallow, ten years ago: four kids swore nobody would take their harbor. Tonight Maya, Jax, Tess and Rook are back to steal the first Aurora shard from Dr. Voss's manor. Jax: 'Try not to get us arrested before dessert.'",
 	"Voss doubled his patrols after your visit. Maya found a brand-new laser gate and is thrilled about it. Tess: 'Slow is smooth, smooth is quiet. Use the knife, not the noise.'",
 	"The manor's last shard. Voss has cameras in places you didn't know had walls. Rook: 'Quiet hands, loud friendships. Hide anything you drop in the lockers.'",
 	"Voss ships his shards through the docks where your parents once worked. Jax grew up on these piers. 'I know every hiding spot here. Follow me and keep low.'",
-	"An old foreman who remembers your families slipped Maya the shift schedule. It won't help with the cranes, only the people. Containers make great cover.",
-	"Voss torches a warehouse to bury the evidence. Tess: 'Fire alarms mean everyone runs toward us.' Take the shard before the roof falls in.",
-	"Voss's casino: marble, mirrors and guards in tuxedos. Maya: 'It's just an expensive maze.' Rook: 'With lasers.' Jax: 'I hate mazes.'",
-	"Voss watches the vault from a balcony. He wants you to take the shard so he can follow you home. Rook: 'Then we take the long way. Together.'",
-	"The last casino shard. A guard recognises Jax from school. 'Hey, Jax!' Everyone freezes. Keep it quiet, keep it moving, and keep him asleep.",
-	"Voss is fleeing on his freighter, the Black Heron, with the Aurora Core on board. Rook: 'Tonight we steal the whole ship. Nobody sleeps, nobody gets left behind.'",
-	"Engine room, cargo holds, lockers everywhere. Tess: 'Perfect for tucking guards in for a nap.' Maya: 'Please never say that again.'",
-	"The bridge. Voss's last stand. Take the helm, take the ship, and sail it home to Port Hallow. Friends first, always.",
+	"The Bank of Port Hallow holds Voss's dirty money. Maya: 'Vault first, questions later.' The alarms here are wired to everything - move like you belong.",
+	"The Museum after hours: Voss donated stolen art to look respectable. Rook: 'Take back what he stole, leave the frames.' Watch the cameras.",
+	"Voss's men run the old prison now. Tess: 'We're breaking IN. That's a first.' Free the crew records and slip out before the count.",
+	"Voss's yacht docks at midnight. Jax: 'Ever robbed a boat? It rocks.' Keep quiet and mind the rails.",
+	"The night freight carries Voss's last shipment. Rook: 'Trains, containers, guards. Easy.' Maya: 'You always say that.'",
+	"The penthouse tower: Voss's office on the top floor. Security everywhere. Jax: 'Elevator or stairs?' Rook: 'Neither. Vents.'",
+	"Below Port Hallow, the old catacombs hide Voss's vault. Tess: 'It's dark, it's damp, and something is dripping.' Maya: 'Don't say it.'",
+	"The Fortress: Voss's private compound and the Aurora Core's last shard. Everyone together, one last score. Nobody gets left behind.",
 ]
 const CAMP_OUTRO := [
 	"Shard one is yours. The manor never saw it coming.",
 	"Two down. Voss is rattled and it shows.",
 	"The manor is done. Voss moves everything to the harbor.",
 	"Shard four. Jax found the old pier where he carved his name as a kid.",
-	"The foreman gets his pension back. Voss gets a bad week.",
-	"You are out before the roof comes down. Voss loses his warehouse.",
-	"Shard seven. The alarms are screaming and nobody is stopping you.",
-	"Shard eight. Voss's balcony is empty. Where did he go?",
-	"Shard nine. Jax's old classmate wakes up with a headache and a great story.",
-	"You are aboard the Black Heron. Voss does not know yet.",
-	"The engines are yours. The crew sleeps. The harbor lights get closer.",
-	"The Aurora Core is whole and the Black Heron sails into Port Hallow at dawn. Voss is finished. THE END.",
+	"The bank's vault is empty and Voss's ledger is in your bag. His money is gone with the wind.",
+	"The museum is quiet again - except for the missing masterpieces. Voss will have to explain that.",
+	"You walk out of the prison with the records. Somewhere a warden is having a very bad night.",
+	"The yacht limps into the fog with an empty safe and a very confused captain.",
+	"The freight rolls on without its cargo. Voss's last shipment is yours.",
+	"From the penthouse you can see the whole harbor. It looks better from up here, with the shard in hand.",
+	"You climb out of the catacombs with the shard. The city above never knew you were there.",
+	"The Aurora Core is whole again and Port Hallow is yours. Voss is finished. THE END.",
 ]
 
 # --------------------------------------------------------------------- state
@@ -973,6 +973,232 @@ func _level_data(i: int) -> Dictionary:
 			"items": [[31, 15, 2, true], [31, 22, 2, true], [36, 22, 5, false], [34, 19, 3, true], [6, 10, 1, true], [19, 12, 3, true], [6, 26, 1, true], [18, 31, 4, true], [24, 20, 2, true], [36, 12, 4, false], [36, 28, 5, false], [30, 2, 1, true], [6, 8, 7, true], [19, 16, 8, true], [19, 22, 6, true], [6, 33, 9, true]],
 			"decor": [[30, 14, 12, 10, Color(0.5, 0.07, 0.12)], [5, 5, 16, 14, Color(0.15, 0.18, 0.4)], [5, 21, 16, 14, Color(0.1, 0.3, 0.2)]],
 		}
+	if i == 4:
+		return {
+			"theme": 2,
+			"ops": [
+				["c", 1, 1, 70, 3], ["c", 1, 36, 70, 3], ["c", 1, 4, 3, 32],
+				["c", 5, 8, 16, 11], ["c", 5, 22, 16, 11],
+				["c", 26, 12, 20, 15], ["c", 21, 13, 4, 2], ["c", 21, 24, 4, 2], ["c", 32, 27, 8, 3], ["c", 32, 9, 8, 3],
+				["c", 25, 6, 22, 3], ["c", 25, 30, 22, 3],
+				["b", 30, 16, 2, 2], ["b", 40, 16, 2, 2], ["b", 30, 22, 2, 2], ["b", 40, 22, 2, 2],
+				["b", 8, 11, 2, 2], ["b", 16, 11, 2, 2], ["b", 8, 25, 2, 2], ["b", 16, 25, 2, 2],
+				["c", 4, 9, 1, 2], ["c", 4, 24, 1, 2],
+			],
+			"doors": [{"tiles": [[25, 13], [25, 14]], "term": [22, 13]}],
+			"guards": [
+				{"pts": [[2, 2], [36, 2], [69, 2], [36, 2]], "mirror": false},
+				{"pts": [[2, 37], [36, 37], [69, 37], [36, 37]], "mirror": false},
+				{"pts": [[2, 6], [2, 34]], "mirror": true},
+				{"pts": [[30, 14], [40, 14], [40, 24], [30, 24]], "mirror": false},
+				{"pts": [[8, 10], [18, 10], [18, 16], [8, 16]], "mirror": true},
+				{"pts": [[28, 7], [44, 7]], "mirror": false},
+				{"pts": [[28, 31], [44, 31]], "mirror": false},
+				{"pts": [[8, 24], [18, 24], [18, 30], [8, 30]], "mirror": true},
+				{"pts": [[33, 9], [33, 11]], "mirror": true},
+			],
+			"hides": [[14, 9], [14, 25], [3, 18], [30, 14], [42, 24]],
+			"spawns": [[3, 7], [4, 7]], "exit": [1, 1, 5, 4], "lot": [1, 1, 11, 9], "lot_gate": [12, 4, 1, 3], "vehicles": [[6, 3, 0], [3, 7, 1], [8, 7, 1]], "loot": Vector2(1168, 624),
+			"items": [[8, 9, 2, true], [16, 9, 1, true], [8, 23, 3, true], [16, 23, 4, true], [28, 13, 5, false], [44, 25, 2, false], [36, 8, 6, true], [36, 31, 7, true], [10, 18, 8, true], [28, 17, 9, true]],
+			"decor": [[27, 13, 18, 13, Color(0.25, 0.3, 0.5)]],
+		}
+	if i == 5:
+		return {
+			"theme": 0,
+			"ops": [
+				["c", 1, 1, 70, 3], ["c", 1, 36, 70, 3], ["c", 1, 4, 3, 32],
+				["c", 6, 6, 60, 6], ["c", 6, 16, 60, 6], ["c", 6, 26, 60, 6],
+				["c", 1, 8, 4, 4], ["c", 1, 26, 4, 4],
+				["c", 20, 12, 4, 4], ["c", 44, 12, 4, 4], ["c", 20, 22, 4, 4], ["c", 44, 22, 4, 4],
+				["c", 30, 12, 12, 4],
+				["b", 12, 8, 1, 2], ["b", 22, 8, 1, 2], ["b", 32, 8, 1, 2], ["b", 42, 8, 1, 2], ["b", 52, 8, 1, 2],
+				["b", 12, 18, 1, 2], ["b", 22, 18, 1, 2], ["b", 32, 18, 1, 2], ["b", 42, 18, 1, 2], ["b", 52, 18, 1, 2],
+				["b", 12, 28, 1, 2], ["b", 22, 28, 1, 2], ["b", 32, 28, 1, 2], ["b", 42, 28, 1, 2], ["b", 52, 28, 1, 2],
+			],
+			"doors": [{"tiles": [[5, 9], [5, 10]], "term": [3, 9]}],
+			"guards": [
+				{"pts": [[2, 2], [36, 2], [69, 2], [36, 2]], "mirror": false},
+				{"pts": [[2, 37], [36, 37], [69, 37], [36, 37]], "mirror": false},
+				{"pts": [[2, 6], [2, 34]], "mirror": true},
+				{"pts": [[8, 7], [60, 7]], "mirror": false},
+				{"pts": [[8, 17], [60, 17]], "mirror": false},
+				{"pts": [[8, 27], [60, 27]], "mirror": false},
+				{"pts": [[22, 13], [42, 13]], "mirror": false},
+				{"pts": [[3, 9], [3, 11]], "mirror": true},
+			],
+			"hides": [[12, 9], [24, 19], [40, 29], [34, 13], [2, 20]],
+			"spawns": [[3, 7], [4, 7]], "exit": [1, 1, 5, 4], "lot": [1, 1, 11, 9], "lot_gate": [12, 4, 1, 3], "vehicles": [[6, 3, 0], [3, 7, 1], [8, 7, 1]], "loot": Vector2(1168, 432),
+			"items": [[10, 9, 4, true], [30, 9, 3, true], [50, 9, 1, true], [16, 19, 5, true], [36, 19, 2, true], [56, 19, 6, true], [10, 29, 1, true], [30, 29, 4, true], [50, 29, 3, true], [33, 13, 7, false], [39, 14, 8, false], [20, 30, 9, true]],
+			"decor": [[7, 7, 58, 4, Color(0.3, 0.2, 0.15)], [7, 17, 58, 4, Color(0.15, 0.2, 0.35)], [7, 27, 58, 4, Color(0.2, 0.3, 0.2)]],
+		}
+	if i == 6:
+		return {
+			"theme": 1,
+			"ops": [
+				["c", 1, 1, 70, 3], ["c", 1, 36, 70, 3], ["c", 1, 4, 3, 32],
+				["c", 6, 8, 20, 5], ["c", 6, 20, 20, 5], ["c", 6, 31, 20, 4],
+				["c", 14, 4, 2, 4], ["c", 14, 13, 2, 7], ["c", 14, 25, 2, 6], ["c", 14, 35, 2, 1],
+				["c", 36, 12, 10, 10], ["c", 28, 15, 7, 3],
+				["b", 10, 8, 1, 5], ["b", 13, 8, 1, 5], ["b", 16, 8, 1, 5], ["b", 19, 8, 1, 5], ["b", 22, 8, 1, 5],
+				["b", 10, 20, 1, 5], ["b", 13, 20, 1, 5], ["b", 16, 20, 1, 5], ["b", 19, 20, 1, 5], ["b", 22, 20, 1, 5],
+				["b", 10, 31, 1, 4], ["b", 13, 31, 1, 4], ["b", 16, 31, 1, 4], ["b", 19, 31, 1, 4], ["b", 22, 31, 1, 4],
+				["c", 31, 18, 2, 19],
+			],
+			"doors": [{"tiles": [[35, 16], [35, 17]], "term": [31, 16]}],
+			"guards": [
+				{"pts": [[2, 2], [36, 2], [69, 2], [36, 2]], "mirror": false},
+				{"pts": [[2, 37], [36, 37], [69, 37], [36, 37]], "mirror": false},
+				{"pts": [[2, 6], [2, 34]], "mirror": true},
+				{"pts": [[8, 10], [24, 10]], "mirror": true},
+				{"pts": [[8, 22], [24, 22]], "mirror": true},
+				{"pts": [[8, 33], [24, 33]], "mirror": true},
+				{"pts": [[38, 14], [43, 14], [43, 20], [38, 20]], "mirror": false},
+			],
+			"hides": [[8, 9], [22, 9], [8, 21], [22, 21], [8, 32], [2, 20], [40, 18]],
+			"spawns": [[3, 7], [4, 7]], "exit": [1, 1, 5, 4], "lot": [1, 1, 11, 9], "lot_gate": [12, 4, 1, 3], "vehicles": [[6, 3, 0], [3, 7, 1], [8, 7, 1]], "loot": Vector2(1296, 560),
+			"items": [[12, 10, 2, true], [18, 22, 3, true], [20, 33, 4, true], [38, 13, 5, false], [43, 20, 1, false], [10, 32, 6, true], [16, 9, 7, true], [16, 21, 8, true], [34, 17, 9, false]],
+			"decor": [[7, 9, 18, 3, Color(0.25, 0.25, 0.3)], [7, 21, 18, 3, Color(0.25, 0.25, 0.3)], [7, 32, 18, 2, Color(0.3, 0.2, 0.2)]],
+		}
+	if i == 7:
+		return {
+			"theme": 1,
+			"ops": [
+				["c", 1, 1, 70, 3], ["c", 1, 36, 70, 3], ["c", 1, 4, 3, 32],
+				["c", 4, 6, 64, 4], ["c", 4, 30, 64, 4],
+				["c", 8, 10, 6, 4], ["c", 20, 10, 6, 4], ["c", 32, 10, 6, 4], ["c", 44, 10, 6, 4], ["c", 56, 10, 6, 4],
+				["c", 8, 26, 6, 4], ["c", 20, 26, 6, 4], ["c", 32, 26, 6, 4], ["c", 44, 26, 6, 4], ["c", 56, 26, 6, 4],
+				["c", 32, 14, 8, 12], ["c", 41, 15, 10, 10],
+			],
+			"doors": [{"tiles": [[40, 18], [40, 19], [40, 20]], "term": [36, 19]}],
+			"guards": [
+				{"pts": [[2, 2], [36, 2], [69, 2], [36, 2]], "mirror": false},
+				{"pts": [[2, 37], [36, 37], [69, 37], [36, 37]], "mirror": false},
+				{"pts": [[2, 6], [2, 34]], "mirror": true},
+				{"pts": [[6, 7], [64, 7]], "mirror": false},
+				{"pts": [[6, 31], [64, 31]], "mirror": false},
+				{"pts": [[34, 15], [37, 25]], "mirror": false},
+				{"pts": [[10, 27], [58, 27]], "mirror": false},
+			],
+			"hides": [[10, 11], [34, 11], [46, 27], [34, 24], [2, 20]],
+			"spawns": [[3, 7], [4, 7]], "exit": [1, 1, 5, 4], "lot": [1, 1, 11, 9], "lot_gate": [12, 4, 1, 3], "vehicles": [[6, 3, 0], [3, 7, 1], [8, 7, 1]], "loot": Vector2(1456, 624),
+			"items": [[10, 11, 2, true], [22, 11, 3, true], [34, 12, 4, true], [46, 11, 1, true], [58, 12, 5, true], [10, 27, 6, true], [22, 28, 7, true], [34, 27, 8, true], [46, 28, 9, true], [58, 27, 2, true], [36, 20, 3, false], [48, 22, 4, false]],
+			"decor": [[5, 7, 62, 2, Color(0.15, 0.25, 0.35)], [5, 31, 62, 2, Color(0.15, 0.25, 0.35)]],
+		}
+	if i == 8:
+		return {
+			"theme": 3,
+			"ops": [
+				["c", 1, 1, 70, 3], ["c", 1, 36, 70, 3], ["c", 1, 4, 3, 32],
+				["c", 6, 8, 60, 4], ["c", 6, 18, 60, 4], ["c", 6, 28, 60, 4],
+				["c", 12, 12, 4, 6], ["c", 30, 12, 4, 6], ["c", 48, 12, 4, 6],
+				["c", 12, 22, 4, 6], ["c", 30, 22, 4, 6], ["c", 48, 22, 4, 6],
+				["b", 10, 9, 6, 2], ["b", 20, 9, 6, 2], ["b", 40, 9, 6, 2], ["b", 50, 9, 6, 2],
+				["b", 10, 19, 6, 2], ["b", 20, 19, 6, 2], ["b", 40, 19, 6, 2], ["b", 50, 19, 6, 2],
+				["b", 10, 29, 6, 2], ["b", 20, 29, 6, 2], ["b", 40, 29, 6, 2], ["b", 50, 29, 6, 2],
+				["c", 4, 9, 2, 2],
+			],
+			"doors": [{"tiles": [[30, 12], [31, 12], [32, 12], [33, 12]], "term": [32, 14]}],
+			"guards": [
+				{"pts": [[2, 2], [36, 2], [69, 2], [36, 2]], "mirror": false},
+				{"pts": [[2, 37], [36, 37], [69, 37], [36, 37]], "mirror": false},
+				{"pts": [[2, 6], [2, 34]], "mirror": true},
+				{"pts": [[8, 9], [60, 9]], "mirror": false},
+				{"pts": [[8, 19], [60, 19]], "mirror": false},
+				{"pts": [[8, 29], [60, 29]], "mirror": false},
+				{"pts": [[14, 13], [14, 16]], "mirror": true},
+				{"pts": [[32, 14], [32, 16]], "mirror": false},
+			],
+			"hides": [[6, 9], [26, 10], [36, 9], [6, 20], [56, 20], [26, 30], [2, 20]],
+			"spawns": [[3, 7], [4, 7]], "exit": [1, 1, 5, 4], "lot": [1, 1, 11, 9], "lot_gate": [12, 4, 1, 3], "vehicles": [[6, 3, 0], [3, 7, 1], [8, 7, 1]], "loot": Vector2(1168, 656),
+			"items": [[8, 10, 2, true], [28, 10, 3, true], [48, 10, 4, true], [8, 20, 5, true], [28, 20, 1, true], [48, 20, 6, true], [8, 30, 7, true], [28, 30, 8, true], [48, 30, 9, true], [14, 14, 2, false], [50, 14, 3, false]],
+			"decor": [[7, 8, 58, 4, Color(0.3, 0.3, 0.25)], [7, 18, 58, 4, Color(0.3, 0.3, 0.25)], [7, 28, 58, 4, Color(0.3, 0.3, 0.25)]],
+		}
+	if i == 9:
+		return {
+			"theme": 2,
+			"ops": [
+				["c", 1, 1, 70, 3], ["c", 1, 36, 70, 3], ["c", 1, 4, 3, 32],
+				["c", 30, 10, 12, 4], ["c", 30, 26, 12, 4], ["c", 30, 10, 3, 20], ["c", 39, 10, 3, 20],
+				["c", 34, 16, 4, 8],
+				["c", 6, 8, 8, 8], ["c", 14, 10, 16, 2],
+				["c", 6, 24, 8, 8], ["c", 14, 26, 16, 2],
+				["b", 8, 10, 2, 2], ["b", 8, 26, 2, 2],
+				["c", 4, 11, 2, 2], ["c", 4, 27, 2, 2],
+			],
+			"doors": [{"tiles": [[33, 19], [33, 20]], "term": [31, 19]}],
+			"guards": [
+				{"pts": [[2, 2], [36, 2], [69, 2], [36, 2]], "mirror": false},
+				{"pts": [[2, 37], [36, 37], [69, 37], [36, 37]], "mirror": false},
+				{"pts": [[2, 6], [2, 34]], "mirror": true},
+				{"pts": [[32, 11], [39, 11], [39, 27], [32, 27], [32, 11]], "mirror": false},
+				{"pts": [[8, 10], [12, 14], [8, 14]], "mirror": true},
+				{"pts": [[8, 26], [12, 30], [8, 30]], "mirror": true},
+			],
+			"hides": [[8, 9], [12, 13], [8, 25], [36, 17], [31, 14], [2, 20]],
+			"spawns": [[3, 7], [4, 7]], "exit": [1, 1, 5, 4], "lot": [1, 1, 11, 9], "lot_gate": [12, 4, 1, 3], "vehicles": [[6, 3, 0], [3, 7, 1], [8, 7, 1]], "loot": Vector2(1136, 624),
+			"items": [[10, 10, 2, true], [10, 14, 3, true], [10, 28, 4, true], [36, 21, 5, false], [35, 18, 1, false], [24, 11, 6, true], [24, 27, 7, true], [40, 11, 8, false], [40, 27, 9, false]],
+			"decor": [[31, 11, 10, 2, Color(0.3, 0.2, 0.4)], [31, 27, 10, 2, Color(0.3, 0.2, 0.4)]],
+		}
+	if i == 10:
+		return {
+			"theme": 1,
+			"ops": [
+				["c", 1, 1, 70, 3], ["c", 1, 36, 70, 3], ["c", 1, 4, 3, 32],
+				["c", 6, 6, 6, 6], ["c", 12, 9, 10, 3], ["c", 22, 6, 6, 6], ["c", 28, 9, 10, 3], ["c", 38, 6, 6, 6], ["c", 44, 9, 10, 3],
+				["c", 6, 20, 6, 6], ["c", 12, 22, 10, 3], ["c", 22, 20, 6, 6], ["c", 28, 22, 10, 3], ["c", 38, 20, 6, 6], ["c", 44, 22, 10, 3],
+				["c", 6, 32, 6, 5], ["c", 12, 33, 10, 3], ["c", 22, 32, 6, 5], ["c", 28, 33, 10, 3], ["c", 38, 32, 6, 5], ["c", 44, 33, 10, 3],
+				["c", 9, 12, 3, 8], ["c", 25, 12, 3, 8], ["c", 41, 12, 3, 8],
+				["c", 9, 26, 3, 6], ["c", 25, 26, 3, 6], ["c", 41, 26, 3, 6],
+				["c", 41, 16, 8, 6], ["c", 34, 18, 7, 2],
+			],
+			"doors": [{"tiles": [[40, 18], [40, 19]], "term": [37, 18]}],
+			"guards": [
+				{"pts": [[2, 2], [36, 2], [69, 2], [36, 2]], "mirror": false},
+				{"pts": [[2, 37], [36, 37], [69, 37], [36, 37]], "mirror": false},
+				{"pts": [[2, 6], [2, 34]], "mirror": true},
+				{"pts": [[8, 8], [26, 8]], "mirror": true},
+				{"pts": [[8, 22], [26, 22]], "mirror": true},
+				{"pts": [[8, 34], [26, 34]], "mirror": true},
+				{"pts": [[43, 17], [46, 20]], "mirror": false},
+			],
+			"hides": [[8, 9], [24, 9], [10, 22], [26, 34], [2, 20], [44, 18]],
+			"spawns": [[3, 7], [4, 7]], "exit": [1, 1, 5, 4], "lot": [1, 1, 11, 9], "lot_gate": [12, 4, 1, 3], "vehicles": [[6, 3, 0], [3, 7, 1], [8, 7, 1]], "loot": Vector2(1424, 592),
+			"items": [[8, 8, 2, true], [24, 8, 3, true], [14, 10, 4, true], [8, 22, 5, true], [24, 22, 1, true], [30, 24, 6, true], [8, 34, 7, true], [24, 34, 8, true], [44, 20, 9, false], [36, 19, 2, false]],
+			"decor": [[7, 7, 24, 4, Color(0.15, 0.3, 0.2)], [7, 21, 24, 4, Color(0.15, 0.3, 0.2)], [7, 33, 24, 3, Color(0.15, 0.3, 0.2)]],
+		}
+	if i == 11:
+		return {
+			"theme": 3,
+			"ops": [
+				["c", 1, 1, 70, 3], ["c", 1, 36, 70, 3], ["c", 1, 4, 3, 32],
+				["c", 6, 6, 12, 8], ["c", 22, 6, 12, 8], ["c", 38, 6, 12, 8], ["c", 54, 6, 12, 8],
+				["c", 6, 18, 12, 8], ["c", 22, 18, 12, 8], ["c", 38, 18, 12, 8], ["c", 54, 18, 12, 8],
+				["c", 6, 30, 12, 6], ["c", 22, 30, 12, 6], ["c", 38, 30, 12, 6], ["c", 54, 30, 12, 6],
+				["c", 18, 8, 4, 2], ["c", 18, 20, 4, 2], ["c", 18, 32, 4, 2],
+				["c", 35, 8, 2, 2], ["c", 34, 20, 4, 2], ["c", 34, 32, 4, 2],				["c", 50, 8, 4, 2], ["c", 50, 20, 4, 2], ["c", 50, 32, 4, 2],
+				["c", 8, 14, 2, 4], ["c", 24, 14, 2, 4], ["c", 40, 14, 2, 4], ["c", 56, 14, 2, 4],
+				["c", 8, 26, 2, 4], ["c", 24, 26, 2, 4], ["c", 40, 26, 2, 4], ["c", 56, 26, 2, 4],
+				["b", 10, 8, 2, 2], ["b", 26, 8, 2, 2], ["b", 42, 8, 2, 2], ["b", 58, 8, 2, 2],
+				["b", 10, 22, 2, 2], ["b", 26, 22, 2, 2], ["b", 42, 22, 2, 2], ["b", 58, 22, 2, 2],
+				["c", 4, 9, 2, 2],
+			],
+			"doors": [{"tiles": [[34, 8], [34, 9]], "term": [30, 8]}],
+			"guards": [
+				{"pts": [[2, 2], [36, 2], [69, 2], [36, 2]], "mirror": false},
+				{"pts": [[2, 37], [36, 37], [69, 37], [36, 37]], "mirror": false},
+				{"pts": [[2, 6], [2, 34]], "mirror": true},
+				{"pts": [[8, 10], [28, 10]], "mirror": true},
+				{"pts": [[8, 22], [28, 22]], "mirror": true},
+				{"pts": [[8, 32], [28, 32]], "mirror": true},
+				{"pts": [[12, 15], [12, 25]], "mirror": true},
+				{"pts": [[44, 10], [60, 10]], "mirror": false},
+				{"pts": [[44, 22], [60, 22]], "mirror": false},
+			],
+			"hides": [[8, 8], [24, 8], [40, 8], [56, 8], [8, 20], [24, 20], [40, 20], [56, 20], [2, 20], [44, 9]],
+			"spawns": [[3, 7], [4, 7]], "exit": [1, 1, 5, 4], "lot": [1, 1, 11, 9], "lot_gate": [12, 4, 1, 3], "vehicles": [[6, 3, 0], [3, 7, 1], [8, 7, 1]], "loot": Vector2(1232, 288),
+			"items": [[8, 9, 2, true], [24, 9, 3, true], [40, 9, 4, true], [56, 9, 5, true], [8, 21, 1, true], [24, 21, 6, true], [40, 21, 7, true], [56, 21, 8, true], [12, 31, 9, true], [44, 31, 2, false]],
+			"decor": [[7, 7, 62, 2, Color(0.35, 0.25, 0.15)], [7, 19, 62, 2, Color(0.35, 0.25, 0.15)], [7, 31, 62, 2, Color(0.35, 0.25, 0.15)]],
+		}
 	return {
 		"theme": 3,
 		"ops": [
@@ -1495,7 +1721,7 @@ func _local_ips() -> String:
 
 
 func _cur_level() -> int:
-	return int(floor(mission / 3.0)) if mode == 1 else level_idx
+	return mission if mode == 1 else level_idx
 
 
 func _tier() -> int:
@@ -1904,7 +2130,7 @@ func rpc_lobby(info: Dictionary, p_mode: int, p_mission: int, p_level: int) -> v
 	mission = p_mission
 	my_id = multiplayer.get_unique_id()
 	_assign_roles()
-	var want := int(floor(p_mission / 3.0)) if p_mode == 1 else p_level
+	var want := p_level
 	if want != level_idx:
 		_load_level(want)
 	if phase == Phase.MENU or phase == Phase.WON:
