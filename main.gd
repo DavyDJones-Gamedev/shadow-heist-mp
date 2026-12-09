@@ -114,9 +114,9 @@ const LEVEL_NAMES := ["The Mansion", "The Docks", "The Casino", "The Freighter"]
 
 const CAMP_TITLES := [
 	"ACT I - The Manor: First Night", "ACT I - The Docks: Home Waters", "ACT I - The Casino: Dress Code",
-	"ACT II - The Freighter: Boarding Night", "ACT II - The Bank: Paper House", "ACT II - The Museum: After Hours",
-	"ACT III - The Prison: Cell Block Nine", "ACT III - The Yacht: Black Tide", "ACT III - The Train Depot: Night Freight",
-	"ACT IV - The Penthouse: High Stakes", "ACT IV - The Catacombs: Below Port Hallow", "ACT IV - The Fortress: The Last Score",
+	"ACT II - The Freighter: Boarding Night", "ACT II - The Bank: The Italian Job", "ACT II - The Museum: After Hours",
+	"ACT III - The Prison: Bella Ciao", "ACT III - The Yacht: Black Tide", "ACT III - The Train Depot: Night Freight",
+	"ACT IV - The Penthouse: Ocean's Port Hallow", "ACT IV - The Catacombs: Below Port Hallow", "ACT IV - The Fortress: Heat",
 ]
 const CAMP_INTRO := [
 	"Port Hallow, ten years ago: four kids swore nobody would take their harbor. Tonight Maya, Jax, Tess and Rook are back to steal the first Aurora shard from Dr. Voss's manor. Jax: 'Try not to get us arrested before dessert.'",
@@ -244,6 +244,8 @@ var gw_dist := 0.0
 var gw_kills := 0
 var gw_steer := 0.0
 var gw_throttle := 0.0
+var gw_skids: Array = []
+var shake := 0.0
 var gw_spawn_t := 0.0
 var gw_id_seq := 0
 var font: Font = ThemeDB.fallback_font
@@ -2596,6 +2598,20 @@ func _process(delta: float) -> void:
 			cam.position = me.pos
 	else:
 		cam.position = Vector2(MAP_W * 0.5, MAP_H * 0.5)
+	# screen shake + drift skid marks
+	shake = maxf(0.0, shake - delta * 2.2)
+	cam.offset = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * shake * 7.0
+	for i in range(gw_skids.size() - 1, -1, -1):
+		gw_skids[i][2] -= delta
+		if gw_skids[i][2] <= 0.0:
+			gw_skids.remove_at(i)
+	if gw_active:
+		for vid in gw_veh:
+			var mv: Dictionary = gw_veh[vid]
+			if mv.driver == my_id and absf(float(mv.steer)) > 0.5 and absf(float(mv.speed)) > 150.0:
+				gw_skids.append([mv.pos, mv.angle, 3.5])
+				if gw_skids.size() > 220:
+					gw_skids.pop_front()
 	fg.queue_redraw()
 	glow.queue_redraw()
 	hud.queue_redraw()
@@ -4565,6 +4581,7 @@ func _gw_make_vehicle(vid: int, kind: int, pos: Vector2, occ: Array) -> Dictiona
 	return {
 		"id": vid, "kind": kind, "pos": pos, "rpos": pos, "angle": 0.0, "rangle": 0.0,
 		"speed": 0.0, "hp": hp, "maxhp": hp, "vp": Vector2.ZERO, "hit_cd": 0.0,
+		"vel": Vector2.ZERO, "drift": true,
 		"mass": 1.0 if kind == 0 else 0.5, "rad": 16.0 if kind == 0 else 10.0,
 		"driver": (occ[0] if not occ.is_empty() else -1), "seats": occ, "steer": 0.0, "throttle": 0.0, "finished": false, "dead": false,
 	}
@@ -4706,7 +4723,14 @@ func _gw_local_update(_delta: float) -> void:
 # ----------------------------------------------------------- vehicle physics
 func _gw_move(v: Dictionary, dt: float) -> void:
 	var f := Vector2.from_angle(v.angle)
-	v.pos = (v.pos as Vector2) + f * v.speed * dt + (v.vp as Vector2) * dt
+	if v.has("drift") and v.drift:
+		# proper vehicle inertia: velocity chases the facing direction, giving drifts in turns
+		var target: Vector2 = f * v.speed
+		var grip := 7.5 if absf(v.speed) < 380.0 else 5.0
+		v.vel = (v.vel as Vector2).lerp(target, clampf(grip * dt, 0.0, 1.0))
+		v.pos = (v.pos as Vector2) + (v.vel as Vector2) * dt + (v.vp as Vector2) * dt
+	else:
+		v.pos = (v.pos as Vector2) + f * v.speed * dt + (v.vp as Vector2) * dt
 	v.vp = (v.vp as Vector2) * maxf(0.0, 1.0 - 3.5 * dt)
 	v.hit_cd = maxf(0.0, v.hit_cd - dt)
 
@@ -4760,6 +4784,7 @@ func _town_collide(v: Dictionary) -> void:
 	if into < 0.0:
 		v.speed *= 0.82
 		v.vp = (v.vp as Vector2) + nrm * absf(into) * 0.35
+		shake = maxf(shake, clampf(absf(into) / 500.0, 0.15, 0.9))
 		if absf(into) > 140.0 and v.hit_cd <= 0.0:
 			_gw_hurt(v, clampf((absf(into) - 120.0) * 0.05, 1.0, 12.0))
 			rpc_fx.rpc(1, v.pos, 0.0)
@@ -4972,14 +4997,18 @@ func _gw_tick(dt: float) -> void:
 		if v.throttle > 0.0:
 			v.speed = minf(top, v.speed + acc * dt)
 		elif v.throttle < 0.0:
-			v.speed = maxf(-120.0, v.speed - 520.0 * dt)
+			if v.speed > 15.0:
+				v.speed = maxf(0.0, v.speed - 700.0 * dt)  # brake first
+			else:
+				v.speed = maxf(-120.0, v.speed - 520.0 * dt)  # then reverse
 		else:
 			v.speed = move_toward(v.speed, 0.0, 70.0 * dt)
 		if v.speed > top:
 			v.speed = move_toward(v.speed, top, 200.0 * dt)
 		var grip := clampf(absf(v.speed) / 180.0, 0.0, 1.0)
+		var steer_scale := 1.0 / (1.0 + absf(v.speed) / 900.0)  # less twitchy at top speed
 		var dirn := 1.0 if v.speed >= 0.0 else -1.0
-		v.angle = wrapf(v.angle + v.steer * srate * grip * dirn * dt, -PI, PI)
+		v.angle = wrapf(v.angle + v.steer * srate * grip * steer_scale * dirn * dt, -PI, PI)
 		_gw_move(v, dt)
 		_town_collide(v)
 
@@ -6139,6 +6168,13 @@ func _town_road_at(px: Vector2) -> bool:
 
 
 func _draw_town_roadwork(c: Node2D, view: Rect2, t: float) -> void:
+	# drift skid marks (fade out over time)
+	for sk in gw_skids:
+		if not view.has_point(sk[0]):
+			continue
+		var a: float = clampf(sk[2] / 3.5, 0.0, 1.0) * 0.4
+		var f := Vector2.from_angle(sk[1])
+		c.draw_line(sk[0] - f * 7.0, sk[0] + f * 7.0, Color(0.05, 0.05, 0.06, a), 3.0)
 	# worn asphalt, patches and cracks
 	for i in MAIN_ROADS:
 		var rr := _tile_rect(TOWN_ROADS[i])
