@@ -381,7 +381,14 @@ func _input(event: InputEvent) -> void:
 			var p := e.position
 			var found := false
 			if phase == Phase.PLAYING and hk_active:
-				_touch_hack_tap(p)
+				# during a hack, the E button must still lock the signal
+				var e_rect: Rect2 = layout["interact"]
+				if e_rect.has_point(p):
+					touch_buttons[e.index] = "interact"
+					Input.action_press("interact")
+					_hack_lock_press()
+				else:
+					_touch_hack_tap(p)
 				found = true
 			for action in layout:
 				if found:
@@ -3925,6 +3932,13 @@ func _draw_hack_overlay(c: Node2D, _t: float) -> void:
 		c.draw_line(mp + Vector2(-10, 0), mp + Vector2(10, 0), Color.WHITE, 2.0)
 		c.draw_line(mp + Vector2(0, -10), mp + Vector2(0, 10), Color.WHITE, 2.0)
 		line1 = "Click the red virus node before it expires!"
+	if touch_enabled:
+		line1 = line1.replace("Press E", "Tap E").replace("press E", "tap E")
+		line1 = line1.replace("WASD / arrow keys", "tapping in that direction")
+		line1 = line1.replace("Press the number keys to cut wires in the order shown", "Tap the wires in the order shown")
+		line1 = line1.replace("Toggle bits with the number keys", "Tap the bits")
+		line1 = line1.replace("Click", "Tap")
+		line2 = line2.replace("   X = cancel", "")
 	_txt_c(c, cx, cy + 124.0, line1, 16, Color(1, 1, 0.8), 640.0)
 	_txt_c(c, cx, cy + 142.0 - 4.0, line2, 12, Color(0.8, 0.9, 1.0), 640.0)
 	if hk_zone_mul > 1.0:
