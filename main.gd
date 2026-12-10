@@ -1753,7 +1753,7 @@ func _sub() -> int:
 func _refresh_lobby() -> void:
 	var camp := mode == 1
 	var ids := players.keys()
-	if OS.has_feature("web") or _is_dedicated_server():
+	if OS.has_feature("web") or _is_dedicated_server() or (not is_host and multiplayer.multiplayer_peer is WebSocketMultiplayerPeer):
 		ids.erase(1)  # hide the dedicated server's own slot
 	var head := "LOBBY (%d/%d)  -  more players = more guards. Everyone rolls a random buff at the start.\n" % [ids.size(), MAX_PLAYERS]
 	if OS.has_feature("web") and my_room_code != "":
@@ -3086,6 +3086,8 @@ func _do_noise(id: int, target: Vector2) -> void:
 func _broadcast() -> void:
 	var ps := {}
 	for id in players:
+		if _is_dedicated_server() and id == 1:
+			continue  # the dedicated server's own slot is never synced to clients
 		var p = players[id]
 		ps[id] = [p.pos, p.caught, p.rescue, p.cd, p.imm, p.aim, p.hp, p.ammo, p.reload, p.down_t, p.kills, p.weapon, p.ammo2, p.seated, p.silencer, p.calm, p.cigs, p.fuel, p.meds, p.fire]
 	var gs := []
