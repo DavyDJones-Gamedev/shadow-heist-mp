@@ -26,7 +26,7 @@ RUN ./godot --headless --import || true
 RUN mkdir -p /site && ./godot --headless --export-release "Web" /site/index.html
 
 # Marketing/content website served at / (the game export stays under /game)
-COPY website ./website
+COPY website /website
 
 # Front proxy: serves the website + /site and forwards websockets to the Godot server
 COPY proxy.js /proxy/proxy.js
