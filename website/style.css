@@ -40,3 +40,10 @@
 @media(max-width:760px){.page-hero{padding-top:40px}.content{padding-bottom:50px}.consent{left:0;right:0;bottom:0}}
 
 #gameFrame{display:block}
+
+/* immersive fallback when the Fullscreen API is unavailable (e.g. iPhone Safari) */
+body.immersive{overflow:hidden}
+body.immersive .game-frame-wrap{position:fixed;inset:0;z-index:100;max-width:none;margin:0;border:0;box-shadow:none;background:#05080d}
+body.immersive .frame-top{position:absolute;top:0;left:0;right:0;z-index:120;background:linear-gradient(#000a,#0000)}
+body.immersive .game-stage{position:absolute;inset:0;height:auto;min-height:0;display:block}
+body.immersive #gameFrame{position:absolute;inset:0;width:100%;height:100%}

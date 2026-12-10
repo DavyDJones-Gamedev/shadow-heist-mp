@@ -19,14 +19,42 @@
   if (decline) decline.addEventListener("click", () => store("decline"));
 
   // ------------------------------------------------ fullscreen
+  // Uses the Fullscreen API when the browser supports it (desktop, Android).
+  // iPhone Safari and many in-app browsers don't support element fullscreen,
+  // so we fall back to an "immersive" mode that hides the page around the game.
   const fullscreen = document.getElementById("fullscreen");
-  if (fullscreen) {
+  const stage = document.getElementById("gameStage");
+  let immersive = false;
+  const setLabel = () => {
+    const on = !!document.fullscreenElement || immersive;
+    fullscreen.textContent = on ? "✕ EXIT FULLSCREEN" : "⛶ FULLSCREEN";
+  };
+  const setImmersive = (on) => {
+    immersive = on;
+    document.body.classList.toggle("immersive", on);
+    if (on) window.scrollTo(0, 0);
+    setLabel();
+  };
+  if (fullscreen && stage) {
+    const canUseFsApi = !!(stage.requestFullscreen && document.fullscreenEnabled);
     fullscreen.addEventListener("click", async () => {
-      const stage = document.getElementById("gameStage") || document.documentElement;
-      try {
-        if (stage.requestFullscreen) await stage.requestFullscreen();
-        else if (stage.webkitRequestFullscreen) stage.webkitRequestFullscreen();
-      } catch (_) {}
+      if (document.fullscreenElement) {
+        try { await document.exitFullscreen(); } catch (_) {}
+        return;
+      }
+      if (immersive) { setImmersive(false); return; }
+      if (canUseFsApi) {
+        try {
+          await stage.requestFullscreen();
+          try { if (screen.orientation && matchMedia("(pointer: coarse)").matches) await screen.orientation.lock("landscape"); } catch (_) {}
+          return;
+        } catch (_) { /* fall through to immersive mode */ }
+      }
+      setImmersive(true);
+    });
+    document.addEventListener("fullscreenchange", () => setLabel());
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && immersive) setImmersive(false);
     });
   }
 
