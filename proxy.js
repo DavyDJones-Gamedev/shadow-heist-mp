@@ -12,6 +12,7 @@ const { spawn } = require('child_process');
 
 const PORT = process.env.PORT || 8080;
 const SITE_DIR = process.env.SITE_DIR || '/site';
+const WEBSITE_DIR = process.env.WEBSITE_DIR || '/website';
 const GAME_DIR = process.env.GAME_DIR || '/game';
 const GODOT_BIN = process.env.GODOT_BIN || '/game/godot';
 const MAX_ROOMS = parseInt(process.env.MAX_ROOMS || '2', 10);
@@ -27,7 +28,9 @@ const MIME = {
   '.svg': 'image/svg+xml',
   '.css': 'text/css',
   '.json': 'application/json',
-  '.ico': 'image/x-icon'
+  '.ico': 'image/x-icon',
+  '.xml': 'application/xml',
+  '.txt': 'text/plain; charset=utf-8'
 };
 
 // ---------------------------------------------------------------- rooms
@@ -70,21 +73,29 @@ function getRoom(code) {
 }
 
 // ---------------------------------------------------------------- HTTP site
+// "/" serves the website; "/game/*" serves the Godot web export.
 const server = http.createServer((req, res) => {
   const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
   if (urlPath === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify({ status: 'ok', rooms: rooms.size }));
   }
-  let filePath = path.normalize(path.join(SITE_DIR, urlPath));
-  if (!filePath.startsWith(SITE_DIR)) {
+  let rootDir = WEBSITE_DIR;
+  let rel = urlPath;
+  if (urlPath === '/game' || urlPath.startsWith('/game/')) {
+    rootDir = SITE_DIR;
+    rel = urlPath.slice('/game'.length) || '/';
+  }
+  let filePath = path.normalize(path.join(rootDir, rel));
+  if (filePath !== rootDir && !filePath.startsWith(rootDir + path.sep)) {
     res.writeHead(403);
     return res.end('Forbidden');
   }
   try {
     if (fs.statSync(filePath).isDirectory()) filePath = path.join(filePath, 'index.html');
   } catch (e) {
-    if (urlPath === '/') filePath = path.join(SITE_DIR, 'index.html');
+    if (rel === '/') filePath = path.join(rootDir, 'index.html');
+    else if (!path.extname(filePath)) filePath = filePath + '.html';
   }
   fs.readFile(filePath, (err, data) => {
     if (err) {
