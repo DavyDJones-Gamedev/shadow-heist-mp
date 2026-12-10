@@ -90,12 +90,22 @@
       const unit = slot.dataset.adSlot || "";
       // A real numeric ad unit id is required - placeholders like "top" are skipped.
       if (!/^\d+$/.test(unit)) return;
+      const w = parseInt(slot.dataset.adWidth || "0", 10);
+      const h = parseInt(slot.dataset.adHeight || "0", 10);
+      // fixed-size units would overflow narrow (phone) screens - skip them there
+      if (w && window.innerWidth < w + 24) return;
       const ins = document.createElement("ins");
       ins.className = "adsbygoogle";
-      ins.style.display = "block";
+      if (w && h) {
+        ins.style.display = "inline-block";
+        ins.style.width = w + "px";
+        ins.style.height = h + "px";
+      } else {
+        ins.style.display = "block";
+        ins.setAttribute("data-full-width-responsive", "true");
+      }
       ins.setAttribute("data-ad-client", ADSENSE_CLIENT);
       ins.setAttribute("data-ad-slot", unit);
-      ins.setAttribute("data-full-width-responsive", "true");
       slot.appendChild(ins);
       slot.classList.add("show");
       try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (_) {}
