@@ -1,6 +1,6 @@
 // Shadow Heist website
 // - cookie consent banner
-// - fullscreen button for the game embed
+// - lazy game loading (click to play) + fullscreen with immersive fallback
 // - ad slot loader (AdSense is plugged in after approval)
 // - forwards ?join=ROOMCODE to the game iframe
 (() => {
@@ -18,14 +18,37 @@
   if (accept) accept.addEventListener("click", () => store("accept"));
   if (decline) decline.addEventListener("click", () => store("decline"));
 
+  // ------------------------------------------------ game embed (lazy)
+  const frame = document.getElementById("gameFrame");
+  const playBtn = document.getElementById("playBtn");
+
+  function loadGame() {
+    if (!frame || frame.dataset.loaded) return;
+    const url = new URL(frame.dataset.src || "/game/index.html", location.origin);
+    // Share links like /?join=CREW42 open the lobby with the code already filled in.
+    const params = new URLSearchParams(location.search);
+    const join = params.get("join");
+    const autostart = params.get("autostart");
+    if (join) url.searchParams.set("join", join);
+    if (autostart) url.searchParams.set("autostart", autostart);
+    frame.src = url.pathname + url.search;
+    frame.dataset.loaded = "1";
+    frame.style.display = "block";
+    if (playBtn) playBtn.style.display = "none";
+  }
+  if (playBtn) playBtn.addEventListener("click", loadGame);
+  // Deep links jump straight into the game.
+  if (frame && new URLSearchParams(location.search).get("join")) loadGame();
+
   // ------------------------------------------------ fullscreen
   // Uses the Fullscreen API when the browser supports it (desktop, Android).
   // iPhone Safari and many in-app browsers don't support element fullscreen,
-  // so we fall back to an "immersive" mode that hides the page around the game.
+  // so we fall back to an "immersive" mode that fills the page with the game.
   const fullscreen = document.getElementById("fullscreen");
   const stage = document.getElementById("gameStage");
   let immersive = false;
   const setLabel = () => {
+    if (!fullscreen) return;
     const on = !!document.fullscreenElement || immersive;
     fullscreen.textContent = on ? "✕ EXIT FULLSCREEN" : "⛶ FULLSCREEN";
   };
@@ -43,6 +66,7 @@
         return;
       }
       if (immersive) { setImmersive(false); return; }
+      loadGame();
       if (canUseFsApi) {
         try {
           await stage.requestFullscreen();
@@ -56,22 +80,6 @@
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && immersive) setImmersive(false);
     });
-  }
-
-  // ------------------------------------------------ game embed
-  const frame = document.getElementById("gameFrame");
-  if (frame) {
-    frame.style.display = "block";
-    // Share links like /?join=CREW42 open the lobby with the code already filled in.
-    const params = new URLSearchParams(location.search);
-    const join = params.get("join");
-    const autostart = params.get("autostart");
-    if (join || autostart) {
-      const url = new URL(frame.src, location.origin);
-      if (join) url.searchParams.set("join", join);
-      if (autostart) url.searchParams.set("autostart", autostart);
-      frame.src = url.pathname + url.search;
-    }
   }
 
   // ------------------------------------------------ ad slots
