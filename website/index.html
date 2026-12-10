@@ -4,8 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#090d16">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <meta name="description" content="Shadow Heist is a free multiplayer stealth heist game you can play in your browser. Team up with friends, hack terminals, grab the loot and make the getaway across 12 missions.">
   <link rel="canonical" href="https://shadow-heist-game-server-sg.onrender.com/">
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"VideoGame","name":"Shadow Heist","url":"https://shadow-heist-game-server-sg.onrender.com/","description":"A free multiplayer stealth heist game played in the browser. Team up with up to four players, hack terminals, steal the loot and survive the getaway across twelve missions.","genre":["Stealth","Action","Multiplayer"],"gamePlatform":"Web browser","playMode":["SinglePlayer","MultiPlayer"],"numberOfPlayers":{"@type":"QuantitativeValue","minValue":1,"maxValue":4},"applicationCategory":"Game","operatingSystem":"Any modern browser","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+  </script>
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Is Shadow Heist free to play?","acceptedAnswer":{"@type":"Answer","text":"Yes. The browser version is completely free - no download, no account required."}},{"@type":"Question","name":"How many players can join?","acceptedAnswer":{"@type":"Answer","text":"Up to four players per room, or the campaign can be played solo."}},{"@type":"Question","name":"Can I play on my phone?","acceptedAnswer":{"@type":"Answer","text":"Yes, on modern Android and iOS browsers. Landscape orientation is recommended."}},{"@type":"Question","name":"How do I play with friends?","acceptedAnswer":{"@type":"Answer","text":"Open the game, type your name, enter a room code and share that code with your friends so they join the same lobby."}}]}
+  </script>
   <meta property="og:title" content="Shadow Heist - Free Multiplayer Stealth Heist Game">
   <meta property="og:description" content="Four friends. One stolen harbor. Twelve missions. Play Shadow Heist free in your browser on desktop or mobile.">
   <meta property="og:type" content="website">
@@ -60,7 +67,12 @@
           <button id="fullscreen" type="button">⛶ FULLSCREEN</button>
         </div>
         <div class="game-stage" id="gameStage">
-          <iframe id="gameFrame" title="Shadow Heist game" src="/game/index.html" allow="fullscreen; autoplay; gamepad; clipboard-read; clipboard-write" allowfullscreen></iframe>
+          <button class="play-cover" id="playBtn" type="button">
+            <span class="play-cover-icon">▶</span>
+            <span>PLAY SHADOW HEIST</span>
+            <small>FREE · RUNS RIGHT HERE IN YOUR BROWSER</small>
+          </button>
+          <iframe id="gameFrame" title="Shadow Heist game" data-src="/game/index.html" allow="fullscreen; autoplay; gamepad; clipboard-read; clipboard-write" allowfullscreen></iframe>
         </div>
       </div>
       <div class="play-note">
@@ -116,7 +128,7 @@
   <footer>
     <a class="brand" href="/"><span class="brand-mark">SH</span><span>SHADOW <b>HEIST</b></span></a>
     <nav class="foot-nav">
-      <a href="/about">About</a><a href="/how-to-play">How to play</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/contact">Contact</a>
+      <a href="/about">About</a><a href="/how-to-play">How to play</a><a href="/devlog">Devlog</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/contact">Contact</a>
     </nav>
     <span>AN INDIE GAME PROJECT · PORT HALLOW</span>
     <a href="#top">BACK TO TOP ↑</a>

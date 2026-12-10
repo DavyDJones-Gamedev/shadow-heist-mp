@@ -39,7 +39,7 @@
 .kbd{display:inline-block;min-width:22px;padding:3px 7px;border:1px solid var(--line);background:#0c131d;color:var(--text);font:700 11px monospace;text-align:center}
 @media(max-width:760px){.page-hero{padding-top:40px}.content{padding-bottom:50px}.consent{left:0;right:0;bottom:0}}
 
-#gameFrame{display:block}
+#gameFrame{display:none}
 
 /* immersive fallback when the Fullscreen API is unavailable (e.g. iPhone Safari) */
 body.immersive{overflow:hidden}
@@ -47,3 +47,9 @@ body.immersive .game-frame-wrap{position:fixed;inset:0;z-index:100;max-width:non
 body.immersive .frame-top{position:absolute;top:0;left:0;right:0;z-index:120;background:linear-gradient(#000a,#0000)}
 body.immersive .game-stage{position:absolute;inset:0;height:auto;min-height:0;display:block}
 body.immersive #gameFrame{position:absolute;inset:0;width:100%;height:100%}
+
+/* lazy game cover */
+.play-cover{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:radial-gradient(ellipse at center,#1b2a38,#080d15);border:0;color:var(--text);cursor:pointer;font:900 34px 'Barlow Condensed',sans-serif;letter-spacing:1px;text-transform:uppercase}
+.play-cover small{font:400 10px 'Barlow',sans-serif;color:var(--muted);letter-spacing:2px}
+.play-cover-icon{width:64px;height:64px;display:grid;place-items:center;background:var(--lime);color:#12180b;font-size:26px;transform:skew(-7deg)}
+.play-cover:hover .play-cover-icon{transform:skew(-7deg) scale(1.07)}
