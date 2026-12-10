@@ -48,7 +48,8 @@ const LEVEL_OFFSET := 12   # level data is written for the 72-wide building; the
 const ROWS := 40
 const MAP_W := COLS * TILE
 const MAP_H := ROWS * TILE
-const VIEW := Vector2i(1280, 704)
+const BASE_VIEW := Vector2i(1280, 704)
+var VIEW := Vector2i(1280, 704)
 const LEVEL_COUNT := 4
 const CAMPAIGN_LEN := 12
 const SAVE_PATH := "user://shadowheist.cfg"
@@ -388,9 +389,9 @@ func _input(event: InputEvent) -> void:
 				var button_rect: Rect2 = layout[action]
 				if button_rect.has_point(p):
 					touch_buttons[e.index] = action
-					if action == "sneak" or action == "reload":
+					if action == "sneak" or action == "reload" or action == "interact":
 						Input.action_press(action)
-					else:
+					if action != "sneak" and action != "reload":
 						_touch_action_tap(action)
 					found = true
 					break
@@ -415,7 +416,7 @@ func _input(event: InputEvent) -> void:
 				Input.action_release("fire")
 			if touch_buttons.has(e.index):
 				var action: String = touch_buttons[e.index]
-				if action == "sneak" or action == "reload":
+				if action == "sneak" or action == "reload" or action == "interact":
 					Input.action_release(action)
 				touch_buttons.erase(e.index)
 			get_viewport().set_input_as_handled()
@@ -444,7 +445,7 @@ func _draw_touch_controls(c: Node2D) -> void:
 		var active := touch_buttons.values().has(action)
 		c.draw_rect(r, Color(0.08, 0.13, 0.2, 0.78) if not active else Color(0.18, 0.42, 0.55, 0.9), true)
 		c.draw_rect(r, Color(0.65, 0.82, 1.0, 0.75), false, 2.0)
-		var labels := {"interact":"USE", "reload":"RLD", "sneak":"SNEAK", "noise":"DECOY", "use_smoke":"SMOKE", "use_med":"MED", "grab":"F"}
+		var labels := {"interact":"E", "reload":"RLD", "sneak":"SNEAK", "noise":"DECOY", "use_smoke":"SMOKE", "use_med":"MED", "grab":"F"}
 		_txt_c(c, r.position.x + r.size.x * 0.5, r.position.y + r.size.y * 0.5 + 5.0, labels[action], 13, Color.WHITE, r.size.x)
 	if touch_aim_id != -1:
 		c.draw_circle(touch_aim_pos, 24.0, Color(1.0, 0.35, 0.2, 0.35))
@@ -567,10 +568,18 @@ func _auto_start_when_ready() -> void:
 func _setup_window() -> void:
 	var w := get_window()
 	w.title = "Shadow Heist"
-	w.content_scale_size = VIEW
+	w.content_scale_size = BASE_VIEW
 	w.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
-	w.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	w.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	w.size = Vector2i(1152, 634)
+	_update_view()
+
+
+func _update_view() -> void:
+	# EXPAND aspect fills the whole screen (no black bars); the logical viewport
+	# grows past the base size, so the UI anchors to the real screen edges.
+	var vs := get_viewport().get_visible_rect().size
+	VIEW = Vector2i(maxi(BASE_VIEW.x, roundi(vs.x)), maxi(BASE_VIEW.y, roundi(vs.y)))
 
 
 func _setup_input() -> void:
@@ -2535,6 +2544,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	_update_view()
 	story_t = maxf(0.0, story_t - delta)
 	_hack_update(delta)
 	for i in range(feed.size() - 1, -1, -1):
