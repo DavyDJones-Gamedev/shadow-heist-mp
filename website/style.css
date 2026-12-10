@@ -38,3 +38,5 @@
 .consent-actions button:last-child{background:var(--lime);color:#12180b;border-color:var(--lime)}
 .kbd{display:inline-block;min-width:22px;padding:3px 7px;border:1px solid var(--line);background:#0c131d;color:var(--text);font:700 11px monospace;text-align:center}
 @media(max-width:760px){.page-hero{padding-top:40px}.content{padding-bottom:50px}.consent{left:0;right:0;bottom:0}}
+
+#gameFrame{display:block}

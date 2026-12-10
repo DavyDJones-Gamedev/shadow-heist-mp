@@ -33,6 +33,7 @@
   // ------------------------------------------------ game embed
   const frame = document.getElementById("gameFrame");
   if (frame) {
+    frame.style.display = "block";
     // Share links like /?join=CREW42 open the lobby with the code already filled in.
     const params = new URLSearchParams(location.search);
     const join = params.get("join");
