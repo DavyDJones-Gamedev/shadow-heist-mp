@@ -4,8 +4,8 @@
 // - ad slot loader (AdSense is plugged in after approval)
 // - forwards ?join=ROOMCODE to the game iframe
 (() => {
-  // Set this to your AdSense publisher id (e.g. "ca-pub-1234567890123456") once approved.
-  const ADSENSE_CLIENT = "";
+  // AdSense publisher id (the adsbygoogle.js loader is in each page's <head>).
+  const ADSENSE_CLIENT = "ca-pub-7080529979137775";
 
   // ------------------------------------------------ cookie consent
   const KEY = "sh-consent";
@@ -86,17 +86,15 @@
   const consentGiven = saved === "accept";
   const slots = document.querySelectorAll(".ad-slot");
   if (ADSENSE_CLIENT && consentGiven) {
-    const s = document.createElement("script");
-    s.async = true;
-    s.crossOrigin = "anonymous";
-    s.src = "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=" + ADSENSE_CLIENT;
-    document.head.appendChild(s);
     slots.forEach((slot) => {
+      const unit = slot.dataset.adSlot || "";
+      // A real numeric ad unit id is required - placeholders like "top" are skipped.
+      if (!/^\d+$/.test(unit)) return;
       const ins = document.createElement("ins");
       ins.className = "adsbygoogle";
       ins.style.display = "block";
       ins.setAttribute("data-ad-client", ADSENSE_CLIENT);
-      ins.setAttribute("data-ad-slot", slot.dataset.adSlot || "");
+      ins.setAttribute("data-ad-slot", unit);
       ins.setAttribute("data-full-width-responsive", "true");
       slot.appendChild(ins);
       slot.classList.add("show");
