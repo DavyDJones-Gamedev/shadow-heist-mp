@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /game/
+
+Sitemap: https://shadow-heist-game-server-sg.onrender.com/sitemap.xml
