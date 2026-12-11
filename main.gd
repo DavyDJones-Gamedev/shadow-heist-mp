@@ -96,6 +96,7 @@ const ITEM_TYPES := [
 	{"name": "Cigarettes", "value": 0, "weight": 0, "col": Color(0.95, 0.9, 0.8), "uses": 6},
 	{"name": "Lighter", "value": 0, "weight": 0, "col": Color(1.0, 0.6, 0.2), "uses": 1},
 	{"name": "Medkit", "value": 0, "weight": 0, "col": Color(0.95, 0.3, 0.35), "uses": 1},
+	{"name": "Vault Key", "value": 0, "weight": 0, "col": Color(1.0, 0.85, 0.3), "uses": 1},
 ]
 
 const TEAM_COL := [Color(0.95, 0.28, 0.28), Color(0.3, 0.55, 1.0)]
@@ -257,6 +258,8 @@ var tex_wall_top: Image
 var tex_wall_face: Image
 var tex_water: Image
 var bg_tex: ImageTexture
+var vault_pos := Vector2.ZERO
+var vault_open := false
 var sprites := {}
 var sounds := {}
 var snd_players: Array = []
@@ -1373,6 +1376,8 @@ func _load_level(idx: int) -> void:
 		Rect2((COLS - exx - ex[2]) * TILE, ex[1] * TILE, ex[2] * TILE, ex[3] * TILE),
 	]
 	loot_home = (d["loot"] as Vector2) + Vector2(LEVEL_OFFSET * TILE, 0)
+	vault_open = false
+	vault_pos = tile_center(_find_open_near(world_to_tile(loot_home) + Vector2i(3, 0), world_to_tile(loot_home), 8))
 	items.clear()
 	items.append({"kind": 0, "pos": loot_home, "home": loot_home, "state": ItemState.FLOOR, "carrier": -1, "uses": 1})
 	for it in d["items"]:
@@ -1382,6 +1387,9 @@ func _load_level(idx: int) -> void:
 		if it[3]:
 			var mpos := tile_center(_mt(itile))
 			items.append({"kind": it[2], "pos": mpos, "home": mpos, "state": ItemState.FLOOR, "carrier": -1, "uses": int(ITEM_TYPES[it[2]].get("uses", 1))})
+	# the vault key lives in the item list from the start (state USED = hidden) so
+	# every peer has the same item indices when the keeper drops it.
+	items.append({"kind": 10, "pos": vault_pos, "home": vault_pos, "state": ItemState.USED, "carrier": -1, "uses": 1})
 	veh_map.clear()
 	for vd in d["vehicles"]:
 		var vt := Vector2i(vd[0], vd[1])
@@ -1424,6 +1432,25 @@ func tile_center(t: Vector2i) -> Vector2:
 
 func world_to_tile(p: Vector2) -> Vector2i:
 	return Vector2i(int(floor(p.x / TILE)), int(floor(p.y / TILE)))
+
+
+func _find_open_near(t: Vector2i, avoid: Vector2i, radius: int) -> Vector2i:
+	var best := t
+	var bd := 999999
+	for dy in range(-radius, radius + 1):
+		for dx in range(-radius, radius + 1):
+			var tt := t + Vector2i(dx, dy)
+			if tt == avoid:
+				continue
+			if tt.x < 0 or tt.y < 0 or tt.x >= COLS or tt.y >= ROWS:
+				continue
+			if solid[tt.y * COLS + tt.x] != 0:
+				continue
+			var dd := dx * dx + dy * dy
+			if dd < bd:
+				bd = dd
+				best = tt
+	return best
 
 
 func _base_solid(tx: int, ty: int) -> bool:
@@ -2286,7 +2313,7 @@ func rpc_state(s: Dictionary) -> void:
 		guards.pop_back()
 	while guards.size() < gs.size():
 		var na: Array = gs[guards.size()]
-		guards.append({"pos": na[0], "rpos": na[0], "angle": na[1], "rangle": na[1], "state": na[2], "alert": na[3], "hp": na[4], "maxhp": na[4], "hidden": na[5], "carrier": na[6], "anim": 0.0, "moving": false, "hurt": 0.0})
+		guards.append({"pos": na[0], "rpos": na[0], "angle": na[1], "rangle": na[1], "state": na[2], "alert": na[3], "hp": na[4], "maxhp": na[4], "hidden": na[5], "carrier": na[6], "keeper": bool(na[7]) if na.size() > 7 else false, "anim": 0.0, "moving": false, "hurt": 0.0})
 	for i in gs.size():
 		var ga: Array = gs[i]
 		var g: Dictionary = guards[i]
@@ -2300,7 +2327,10 @@ func rpc_state(s: Dictionary) -> void:
 		g.maxhp = maxf(g.maxhp, g.hp)
 		g.hidden = ga[5]
 		g.carrier = ga[6]
+		if ga.size() > 7:
+			g.keeper = ga[7]
 	door_open = s["d"]
+	vault_open = bool(s.get("vo", vault_open))
 	hack_prog = s["h"]
 	var its: Array = s["l"]
 	for i in mini(its.size(), items.size()):
@@ -2399,6 +2429,7 @@ func _server_start_round() -> void:
 
 
 func _reset_round_state(spawns: Dictionary) -> void:
+	vault_open = false
 	for i in door_defs.size():
 		door_open[i] = false
 		hack_prog[i] = 0.0
@@ -2480,7 +2511,14 @@ func _spawn_guards() -> void:
 			"dmg": (GUARD_DMG + 2.0 * float(tier)) * (1.0 + 0.08 * float(np - 1)),
 			"cspeed": CHASE_SPEED + 6.0 * float(tier),
 			"anim": 0.0, "moving": false, "hurt": 0.0,
+			"keeper": false, "key_dropped": false,
 		})
+	if guards.size() > 0:
+		# one elite guard carries the vault key - tougher, and marked on screen
+		var keeper: Dictionary = guards[guards.size() - 1]
+		keeper.keeper = true
+		keeper.hp *= 3.0
+		keeper.maxhp = keeper.hp
 
 
 func _end_round(team: int) -> void:
@@ -2891,6 +2929,16 @@ func _knife_attack(id: int) -> void:
 
 
 func _make_body(g: Dictionary) -> void:
+	if g.get("keeper", false) and not g.get("key_dropped", false):
+		g.key_dropped = true
+		for it in items:
+			if int(it.kind) == 10:
+				it.pos = g.pos
+				it.home = g.pos
+				it.state = ItemState.FLOOR
+				it.carrier = -1
+				break
+		_announce("The VAULT KEEPER dropped the vault key!")
 	g.state = GState.DOWN
 	g.hp = 0.0
 	g.down_t = 0.0
@@ -3130,7 +3178,7 @@ func _broadcast() -> void:
 		ps[id] = [p.pos, p.caught, p.rescue, p.cd, p.imm, p.aim, p.hp, p.ammo, p.reload, p.down_t, p.kills, p.weapon, p.ammo2, p.seated, p.silencer, p.calm, p.cigs, p.fuel, p.meds, p.fire]
 	var gs := []
 	for g in guards:
-		gs.append([g.pos, g.angle, g.state, g.alert, g.hp, g.hidden, g.carrier])
+		gs.append([g.pos, g.angle, g.state, g.alert, g.hp, g.hidden, g.carrier, g.get("keeper", false)])
 	var ns := []
 	for n in noises:
 		ns.append([n.pos, n.ttl, n.r])
@@ -3139,7 +3187,7 @@ func _broadcast() -> void:
 		bs.append([b.pos, b.vel, b.team])
 	rpc_state.rpc({
 		"p": ps, "g": gs, "d": door_open, "h": hack_prog,
-		"l": _items_snapshot(), "tv": team_value, "hl": hack_lock, "n": ns, "b": bs, "t": time_elapsed, "a": alarm_t, "et": escape_t, "ea": escape_active, "vm": _veh_seats_snapshot(),
+		"l": _items_snapshot(), "tv": team_value, "hl": hack_lock, "n": ns, "b": bs, "t": time_elapsed, "a": alarm_t, "et": escape_t, "ea": escape_active, "vm": _veh_seats_snapshot(), "vo": vault_open,
 	})
 
 
@@ -3357,8 +3405,12 @@ func _shard_holder() -> int:
 	return -1
 
 
+func _vault_value() -> int:
+	return 20000 + 5000 * _tier()
+
+
 func _total_value() -> int:
-	var v := 0
+	var v := _vault_value()
 	for it in items:
 		v += _item_value(it.kind)
 	return v
@@ -3381,9 +3433,10 @@ func _rank_letter() -> String:
 func _reset_items() -> void:
 	for it in items:
 		it.pos = it.home
-		it.state = ItemState.FLOOR
 		it.carrier = -1
 		it.uses = int(ITEM_TYPES[it.kind].get("uses", 1))
+		# the vault key starts hidden every round - it appears when the keeper falls
+		it.state = ItemState.USED if int(it.kind) == 10 else ItemState.FLOOR
 	team_value = [0, 0]
 
 
@@ -3451,6 +3504,8 @@ func _deposit(id: int) -> void:
 	var shard := false
 	for it in items:
 		if it.state == ItemState.BAG and it.carrier == id:
+			if int(it.kind) == 10:
+				continue  # the vault key is not loot - keep it
 			it.state = ItemState.SECURED
 			total += _item_value(it.kind)
 			if it.kind == 0:
@@ -4142,6 +4197,9 @@ func _pickup_gear(id: int) -> void:
 	var p = players[id]
 	if p.caught or p.seated != -1:
 		return
+	if vault_pos != Vector2.ZERO and p.pos.distance_to(vault_pos) <= 64.0:
+		_try_open_vault(id)
+		return
 	var best := -1
 	var bd := 46.0
 	for i in items.size():
@@ -4169,12 +4227,42 @@ func _pickup_gear(id: int) -> void:
 		p.lighter = true
 		p.fuel = minf(100.0, p.fuel + 100.0)
 		_announce("%s picked up a lighter. Press 4 for the flame!" % _pname(id))
+	elif k == 10:
+		it2.state = ItemState.BAG
+		it2.carrier = id
+		_announce("%s took the VAULT KEY - open the vault!" % _pname(id))
+		rpc_fx.rpc(5, it2.pos, 0.0)
+		return
 	else:
 		p.meds += 1
 		_announce("%s picked up a medkit (%d)." % [_pname(id), p.meds])
 	it2.state = ItemState.USED
 	it2.carrier = -1
 	rpc_fx.rpc(5, it2.pos, 0.0)
+
+
+func _try_open_vault(id: int) -> void:
+	if vault_open:
+		_announce("The vault is already empty.")
+		return
+	var key: Dictionary = {}
+	for it in items:
+		if int(it.kind) == 10 and it.state == ItemState.BAG and it.carrier == id:
+			key = it
+			break
+	if key.is_empty():
+		_announce("The vault is sealed - the VAULT KEEPER carries the key.")
+		return
+	key.state = ItemState.USED
+	key.carrier = -1
+	vault_open = true
+	var cash := _vault_value()
+	var p = players[id]
+	team_value[int(p.team)] += cash
+	_announce("%s cracked the VAULT! +$%d secured!" % [_pname(id), cash])
+	rpc_fx.rpc(3, vault_pos, 0.0)
+	rpc_fx.rpc(13, vault_pos + Vector2(0, -26), float(cash))
+	_broadcast()
 
 
 func _flame(id: int, dt: float) -> void:
@@ -4221,6 +4309,39 @@ func _flame(id: int, dt: float) -> void:
 				_investigate(g2, p.pos, 2.0)
 
 
+func _draw_vault(c: Node2D, t: float) -> void:
+	if vault_pos == Vector2.ZERO:
+		return
+	var p := vault_pos
+	var me = players.get(my_id)
+	var near: bool = me != null and not me.caught and (me.pos as Vector2).distance_to(p) <= 90.0
+	var has_key := false
+	for it in items:
+		if int(it.kind) == 10 and it.state == ItemState.BAG and it.carrier == my_id:
+			has_key = true
+			break
+	c.draw_rect(Rect2(p.x - 26.0, p.y - 20.0, 52.0, 44.0), Color(0, 0, 0, 0.35))
+	c.draw_rect(Rect2(p.x - 24.0, p.y - 18.0, 48.0, 40.0), Color(0.16, 0.18, 0.22))
+	c.draw_rect(Rect2(p.x - 24.0, p.y - 18.0, 48.0, 40.0), Color(0.32, 0.35, 0.40), false, 2.0)
+	if vault_open:
+		c.draw_rect(Rect2(p.x - 20.0, p.y - 14.0, 40.0, 32.0), Color(0.08, 0.20, 0.12))
+		c.draw_circle(p + Vector2(0, 2), 8.0, Color(0.3, 1.0, 0.5, 0.4 + 0.25 * sin(t * 4.0)))
+		_txt_c(c, p.x, p.y - 26.0, "EMPTY", 12, Color(0.4, 1.0, 0.6), 120.0)
+	else:
+		c.draw_rect(Rect2(p.x - 20.0, p.y - 14.0, 40.0, 32.0), Color(0.10, 0.11, 0.14))
+		c.draw_circle(p + Vector2(8, 2), 7.0, Color(0.85, 0.75, 0.3))
+		c.draw_circle(p + Vector2(8, 2), 4.5, Color(0.3, 0.28, 0.18))
+		c.draw_line(p + Vector2(8, 2), p + Vector2(8, -4.5), Color(0.95, 0.9, 0.6), 2.0)
+		c.draw_rect(Rect2(p.x - 12.0, p.y - 2.0, 8.0, 4.0), Color(0.6, 0.62, 0.68))
+		var glow := Color(1.0, 0.85, 0.3, 0.22 + 0.14 * sin(t * 3.0)) if has_key else Color(0.4, 0.9, 1.0, 0.10)
+		c.draw_circle(p, 34.0, glow)
+		_txt_c(c, p.x, p.y - 26.0, "VAULT", 12, Color(1.0, 0.9, 0.5), 120.0)
+	if near:
+		var hint := "E: OPEN THE VAULT" if has_key else "E: LOCKED - hunt the VAULT KEEPER"
+		var hcol := Color(1.0, 0.9, 0.4) if has_key else Color(0.7, 0.85, 1.0)
+		_txt_c(c, p.x, p.y + 40.0, hint, 13, hcol, 320.0)
+
+
 func _draw_gear_item(c: Node2D, it: Dictionary, t: float) -> void:
 	var kind: int = it.kind
 	var p: Vector2 = it.pos
@@ -4248,6 +4369,12 @@ func _draw_gear_item(c: Node2D, it: Dictionary, t: float) -> void:
 		c.draw_rect(Rect2(-5, -8, 10, 4), Color(0.78, 0.8, 0.86))
 		c.draw_rect(Rect2(-5, -8, 10, 16), Color(0.25, 0.15, 0.05), false, 1.0)
 		c.draw_circle(Vector2(0, -6), 1.5, Color(0.3, 0.3, 0.33))
+	elif kind == 10:
+		c.draw_circle(Vector2(-6, 0), 5.5, Color(1.0, 0.85, 0.3))
+		c.draw_circle(Vector2(-6, 0), 2.5, Color(0.25, 0.2, 0.1))
+		c.draw_rect(Rect2(-2, -2, 13, 4), Color(1.0, 0.85, 0.3))
+		c.draw_rect(Rect2(3, 1, 3, 5), Color(1.0, 0.85, 0.3))
+		c.draw_rect(Rect2(7, 1, 3, 4), Color(1.0, 0.85, 0.3))
 	else:
 		c.draw_rect(Rect2(-10, -7, 20, 14), Color(0.94, 0.94, 0.94))
 		c.draw_rect(Rect2(-10, -7, 20, 14), Color(0.4, 0.4, 0.42), false, 1.0)
@@ -6583,6 +6710,7 @@ func _draw_fg(c: Node2D) -> void:
 	_draw_bases(c, t)
 	_draw_facade(c, t)
 	_draw_doors(c, t)
+	_draw_vault(c, t)
 	_draw_terminals(c, t)
 	_draw_hides(c, t)
 	_draw_map_vehicles(c, t)
@@ -6817,6 +6945,10 @@ func _draw_guard(c: Node2D, g: Dictionary, t: float) -> void:
 		tint = Color(1.0, 0.45, 0.45)
 	_draw_sprite(c, 4, pos, g.rangle, frame, tint)
 	_draw_gun(c, pos, g.rangle, 0, false)
+	if g.get("keeper", false):
+		var pulse := 0.5 + 0.5 * sin(t * 5.0)
+		c.draw_arc(pos, 22.0, 0, TAU, 24, Color(1.0, 0.8, 0.2, 0.45 + 0.4 * pulse), 2.0)
+		_txt_c(c, pos.x, pos.y - 30, "VAULT KEEPER", 11, Color(1.0, 0.85, 0.3), 140.0)
 	if g.hp < g.maxhp:
 		_draw_hpbar(c, pos + Vector2(0, -6), g.hp / g.maxhp, Color(1.0, 0.4, 0.3))
 	if g.state == GState.CHASE:
