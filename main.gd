@@ -247,6 +247,7 @@ var gw_steer := 0.0
 var gw_throttle := 0.0
 var gw_skids: Array = []
 var shake := 0.0
+var glow_tick := 0
 var gw_spawn_t := 0.0
 var gw_id_seq := 0
 var font: Font = ThemeDB.fallback_font
@@ -306,6 +307,13 @@ func _setup_touch_controls() -> void:
 		set_process_input(true)
 
 func _touch_button_layout() -> Dictionary:
+	if phase == Phase.WON or phase == Phase.LOST:
+		if is_host:
+			return {
+				"replay": Rect2(VIEW.x * 0.5 - 80.0, VIEW.y - 170.0, 68.0, 62.0),
+				"next": Rect2(VIEW.x * 0.5 + 12.0, VIEW.y - 170.0, 68.0, 62.0),
+			}
+		return {}
 	var y := VIEW.y - 82.0
 	return {
 		"interact": Rect2(VIEW.x - 300.0, y - 76.0, 68.0, 62.0),
@@ -370,6 +378,11 @@ func _touch_action_tap(action: String) -> void:
 			_take_wheel(my_id)
 		else:
 			rpc_take_wheel.rpc_id(1)
+	elif phase == Phase.WON or phase == Phase.LOST:
+		if action == "replay":
+			_do_replay()
+		elif action == "next":
+			_do_next()
 
 func _input(event: InputEvent) -> void:
 	if not touch_enabled:
@@ -452,7 +465,7 @@ func _draw_touch_controls(c: Node2D) -> void:
 		var active := touch_buttons.values().has(action)
 		c.draw_rect(r, Color(0.08, 0.13, 0.2, 0.78) if not active else Color(0.18, 0.42, 0.55, 0.9), true)
 		c.draw_rect(r, Color(0.65, 0.82, 1.0, 0.75), false, 2.0)
-		var labels := {"interact":"E", "reload":"RLD", "sneak":"SNEAK", "noise":"DECOY", "use_smoke":"SMOKE", "use_med":"MED", "grab":"F"}
+		var labels := {"interact":"E", "reload":"RLD", "sneak":"SNEAK", "noise":"DECOY", "use_smoke":"SMOKE", "use_med":"MED", "grab":"F", "replay":"R", "next":"N"}
 		_txt_c(c, r.position.x + r.size.x * 0.5, r.position.y + r.size.y * 0.5 + 5.0, labels[action], 13, Color.WHITE, r.size.x)
 	if touch_aim_id != -1:
 		c.draw_circle(touch_aim_pos, 24.0, Color(1.0, 0.35, 0.2, 0.35))
@@ -2535,19 +2548,34 @@ func _unhandled_input(event: InputEvent) -> void:
 				rpc_take_wheel.rpc_id(1)
 	elif phase == Phase.LOST and is_host:
 		if event.is_action_pressed("reload"):
-			if lost_kind == 1:
-				_server_start_round()
-			else:
-				_gw_launch(gw_vdata)
+			_do_replay()
 	elif phase == Phase.WON and is_host:
 		if event.is_action_pressed("reload"):
-			_server_start_round()
+			_do_replay()
 		elif event.is_action_pressed("next_level"):
-			if mode == 1:
-				mission = mini(mission + 1, CAMPAIGN_LEN - 1)
-			else:
-				level_idx = (level_idx + 1) % LEVEL_COUNT
+			_do_next()
+
+
+func _do_replay() -> void:
+	if not is_host:
+		return
+	if phase == Phase.WON:
+		_server_start_round()
+	elif phase == Phase.LOST:
+		if lost_kind == 1:
 			_server_start_round()
+		else:
+			_gw_launch(gw_vdata)
+
+
+func _do_next() -> void:
+	if not is_host or phase != Phase.WON:
+		return
+	if mode == 1:
+		mission = mini(mission + 1, CAMPAIGN_LEN - 1)
+	else:
+		level_idx = (level_idx + 1) % LEVEL_COUNT
+	_server_start_round()
 
 
 func _process(delta: float) -> void:
@@ -2630,8 +2658,11 @@ func _process(delta: float) -> void:
 				if gw_skids.size() > 220:
 					gw_skids.pop_front()
 	fg.queue_redraw()
-	glow.queue_redraw()
 	hud.queue_redraw()
+	# the glow layer is pure eye candy - redrawing it every other frame halves its cost
+	glow_tick += 1
+	if glow_tick % 2 == 0:
+		glow.queue_redraw()
 
 
 func _physics_process(delta: float) -> void:
@@ -3084,6 +3115,8 @@ func _do_noise(id: int, target: Vector2) -> void:
 
 
 func _broadcast() -> void:
+	if multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+		return  # offline single player already has the state - no need to serialize it
 	var ps := {}
 	for id in players:
 		if _is_dedicated_server() and id == 1:
@@ -5020,21 +5053,29 @@ func _gw_tick(dt: float) -> void:
 		var srate := 2.4 if is_car else 3.4
 		if drv != null:
 			top *= float(BUFFS[drv.buff].car)
-		if v.throttle > 0.0:
-			v.speed = minf(top, v.speed + acc * dt)
-		elif v.throttle < 0.0:
-			if v.speed > 15.0:
-				v.speed = maxf(0.0, v.speed - 700.0 * dt)  # brake first
+		# the stick/keys point where you want to go: the car turns toward that
+		# direction and accelerates, instead of always driving along its nose
+		var inp := Vector2.ZERO
+		if v.driver != -1:
+			inp = Vector2(v.steer, -v.throttle).limit_length(1.0)
+		if inp.length() > 0.15:
+			var diff := wrapf(inp.angle() - v.angle, -PI, PI)
+			var spd := absf(v.speed)
+			# you need some speed to turn, and turning tightens at low speed
+			var turn := srate * (0.4 + 0.6 * clampf(spd / 160.0, 0.0, 1.0)) / (1.0 + spd / 1200.0)
+			v.angle = wrapf(v.angle + clampf(diff, -turn * dt, turn * dt), -PI, PI)
+			if absf(diff) < PI * 0.6:
+				# engine pulls hardest from low speed, easing off near top speed
+				var pull := 1.0 - 0.5 * clampf(v.speed / top, 0.0, 1.0)
+				v.speed = minf(top, v.speed + acc * pull * dt * inp.length())
+			elif v.speed > 15.0:
+				v.speed = maxf(0.0, v.speed - 700.0 * dt)  # facing away: brake first
 			else:
-				v.speed = maxf(-120.0, v.speed - 520.0 * dt)  # then reverse
+				v.speed = maxf(-110.0, v.speed - 380.0 * dt)  # then reverse
 		else:
-			v.speed = move_toward(v.speed, 0.0, 70.0 * dt)
+			v.speed = move_toward(v.speed, 0.0, 130.0 * dt)  # engine braking
 		if v.speed > top:
 			v.speed = move_toward(v.speed, top, 200.0 * dt)
-		var grip := clampf(absf(v.speed) / 180.0, 0.0, 1.0)
-		var steer_scale := 1.0 / (1.0 + absf(v.speed) / 900.0)  # less twitchy at top speed
-		var dirn := 1.0 if v.speed >= 0.0 else -1.0
-		v.angle = wrapf(v.angle + v.steer * srate * grip * steer_scale * dirn * dt, -PI, PI)
 		_gw_move(v, dt)
 		_town_collide(v)
 
@@ -5793,6 +5834,16 @@ func _render_bg() -> void:
 				else:
 					img.blit_rect(tex_wall_face if below_open else tex_wall_top, full, dest)
 	_paint_door_frames(img)
+	# bake the wall-shadow overlay into the texture instead of drawing it every frame
+	var sh_top := Image.create(TILE, 10, false, Image.FORMAT_RGBA8)
+	sh_top.fill(Color(0, 0, 0, 0.32))
+	var sh_low := Image.create(TILE, 6, false, Image.FORMAT_RGBA8)
+	sh_low.fill(Color(0, 0, 0, 0.14))
+	for y in range(1, ROWS):
+		for x in COLS:
+			if solid[y * COLS + x] == 0 and solid[(y - 1) * COLS + x] == 1:
+				img.blend_rect(sh_top, Rect2i(0, 0, TILE, 10), Vector2i(x * TILE, y * TILE))
+				img.blend_rect(sh_low, Rect2i(0, 0, TILE, 6), Vector2i(x * TILE, y * TILE + 10))
 	bg_tex = ImageTexture.create_from_image(img)
 
 
@@ -6384,8 +6435,8 @@ func _draw_minimap(c: Node2D) -> void:
 	var sc := 0.07
 	var mw := TOWN_W * sc
 	var mh := TOWN_H * sc
-	var ox := VIEW.x - mw - 14.0
-	var oy := VIEW.y - mh - 14.0
+	var ox := 14.0
+	var oy := 14.0
 	var mv = _my_veh()
 	var mypos := Vector2(-9999, -9999)
 	if mv != null:
@@ -6432,22 +6483,22 @@ func _draw_gw_hud(c: Node2D, t: float) -> void:
 		var act := _gw_active_list()
 		if not act.is_empty():
 			track = act[0]
-	c.draw_rect(Rect2(8, 8, 600, 100), Color(0, 0, 0, 0.55))
-	_txt(c, Vector2(18, 30), "GETAWAY! Lose the police, then park in YOUR garage", 18, Color(1, 0.95, 0.7))
+	c.draw_rect(Rect2(8, 200, 600, 100), Color(0, 0, 0, 0.55))
+	_txt(c, Vector2(18, 222), "GETAWAY! Lose the police, then park in YOUR garage", 18, Color(1, 0.95, 0.7))
 	var pulse := 0.5 + 0.5 * sin(t * 8.0)
 	if town_aware:
-		c.draw_rect(Rect2(18, 38, 330, 22), Color(0.7, 0.1, 0.1, 0.5 + 0.3 * pulse))
-		_txt(c, Vector2(24, 55), "SPOTTED! Break line of sight - use the alleys", 14, Color.WHITE)
+		c.draw_rect(Rect2(18, 230, 330, 22), Color(0.7, 0.1, 0.1, 0.5 + 0.3 * pulse))
+		_txt(c, Vector2(24, 247), "SPOTTED! Break line of sight - use the alleys", 14, Color.WHITE)
 	else:
-		c.draw_rect(Rect2(18, 38, 330, 22), Color(0.1, 0.5, 0.2, 0.7))
-		_txt(c, Vector2(24, 55), "UNSEEN - head home. Garage door: OPEN", 14, Color.WHITE)
+		c.draw_rect(Rect2(18, 230, 330, 22), Color(0.1, 0.5, 0.2, 0.7))
+		_txt(c, Vector2(24, 247), "UNSEEN - head home. Garage door: OPEN", 14, Color.WHITE)
 	if track != null:
 		var hpf := clampf(float(track.hp) / float(track.maxhp), 0.0, 1.0)
-		c.draw_rect(Rect2(18, 66, 300, 10), Color(0, 0, 0, 0.7))
-		c.draw_rect(Rect2(19, 67, 298.0 * hpf, 8), Color(0.4, 1.0, 0.4) if hpf > 0.4 else Color(1.0, 0.35, 0.3))
-		_txt(c, Vector2(326, 76), "%s %d" % [("CAR" if track.kind == 0 else "BIKE"), int(maxf(track.hp, 0.0))], 13, Color.WHITE)
+		c.draw_rect(Rect2(18, 258, 300, 10), Color(0, 0, 0, 0.7))
+		c.draw_rect(Rect2(19, 259, 298.0 * hpf, 8), Color(0.4, 1.0, 0.4) if hpf > 0.4 else Color(1.0, 0.35, 0.3))
+		_txt(c, Vector2(326, 268), "%s %d" % [("CAR" if track.kind == 0 else "BIKE"), int(maxf(track.hp, 0.0))], 13, Color.WHITE)
 		var dist_m := int((track.pos as Vector2).distance_to(_garage_center()) / float(TT) * 4.0)
-		_txt(c, Vector2(18, 100), "Home: %d m   Police: %d   Taken out: %d   Driver: %s   %d km/h" % [dist_m, gw_police.size(), gw_kills, _pname(track.driver), int(absf(float(track.speed)) * 0.3)], 13, Color(0.8, 0.9, 1.0))
+		_txt(c, Vector2(18, 292), "Home: %d m   Police: %d   Taken out: %d   Driver: %s   %d km/h" % [dist_m, gw_police.size(), gw_kills, _pname(track.driver), int(absf(float(track.speed)) * 0.3)], 13, Color(0.8, 0.9, 1.0))
 		if town_aware and (track.pos as Vector2).distance_to(_garage_center()) < 700.0:
 			_txt_c(c, VIEW.x * 0.5, 150, "GARAGE DOOR LOCKED - the police are watching!", 22, Color(1, 0.4, 0.3), 900.0)
 	_draw_minimap(c)
@@ -6515,11 +6566,6 @@ func _txt_c(c: Node2D, cx: float, y: float, text: String, size: int, col: Color,
 func _draw_bg(c: Node2D) -> void:
 	if bg_tex != null:
 		c.draw_texture(bg_tex, Vector2.ZERO)
-	for y in range(1, ROWS):
-		for x in COLS:
-			if solid[y * COLS + x] == 0 and solid[(y - 1) * COLS + x] == 1:
-				c.draw_rect(Rect2(x * TILE, y * TILE, TILE, 10), Color(0, 0, 0, 0.32))
-				c.draw_rect(Rect2(x * TILE, y * TILE + 10, TILE, 6), Color(0, 0, 0, 0.14))
 
 
 func _draw_fg(c: Node2D) -> void:
