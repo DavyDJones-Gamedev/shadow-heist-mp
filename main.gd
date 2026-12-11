@@ -1734,7 +1734,7 @@ func _set_phase(p: int) -> void:
 			cam.limit_right = TOWN_W
 			cam.limit_top = 0
 			cam.limit_bottom = TOWN_H
-			cam.zoom = Vector2(0.6, 0.6)
+			cam.zoom = Vector2(0.85, 0.85)
 		else:
 			cam.limit_left = 0
 			cam.limit_top = 0
@@ -2636,7 +2636,12 @@ func _process(delta: float) -> void:
 			tv.rangle = lerp_angle(tv.rangle, tv.angle, kk)
 	if gw_active and (phase == Phase.GETAWAY or phase == Phase.LOST or phase == Phase.WON):
 		var cpos: Vector2 = _gw_cam_target()
-		cam.position = cpos + Vector2(0, -240)
+		# keep the car close to the center, with a small look-ahead in the driving direction
+		var lead := Vector2.ZERO
+		var mvc = _my_veh()
+		if mvc != null and not mvc.dead:
+			lead = Vector2.from_angle(mvc.angle) * clampf(absf(float(mvc.speed)) * 0.18, 0.0, 70.0)
+		cam.position = cpos + lead + Vector2(0, -80)
 	elif phase == Phase.PLAYING or phase == Phase.WON:
 		var me = players.get(my_id)
 		if me != null:
