@@ -71,6 +71,7 @@ const DOWN_TIME := 12.0
 const GRAB_R := 34.0
 const HIDE_R := 30.0
 const KNIFE_RANGE := 30.0
+const KNIFE_THROW := 380.0
 
 const SIGHT_RANGE := 230.0
 const SIGHT_HALF := 0.66
@@ -2980,6 +2981,39 @@ func _knife_attack(id: int) -> void:
 			var back: bool = absf(angle_difference(q.aim, (p.pos - q.pos).angle())) > 1.9
 			_damage_player(oid, 100.0 if back else 35.0, id)
 			return
+	# nothing within stabbing range: throw the knife - one clean throw drops a guard
+	_knife_throw(id)
+
+
+func _knife_throw(id: int) -> void:
+	var p = players[id]
+	var from: Vector2 = p.pos
+	var best := -1
+	var best_d := KNIFE_THROW + 1.0
+	for i in guards.size():
+		var g: Dictionary = guards[i]
+		if g.state == GState.DOWN:
+			continue
+		var to: Vector2 = g.pos - from
+		var d := to.length()
+		if d < 20.0 or d > KNIFE_THROW or d >= best_d:
+			continue
+		if absf(angle_difference(p.aim, to.angle())) > 0.18:
+			continue
+		if not _los(from, g.pos):
+			continue
+		best = i
+		best_d = d
+	var dir := Vector2.from_angle(p.aim)
+	rpc_fx.rpc(9, from + dir * minf(best_d, KNIFE_THROW), p.aim)
+	if best == -1:
+		return
+	p.fire_cd = 1.1  # a throw costs more than a stab
+	var g2: Dictionary = guards[best]
+	g2.hp = 0.0
+	_make_body(g2)
+	rpc_fx.rpc(6, g2.pos, 0.0)
+	_announce("%s threw the knife - the guard drops!" % _pname(id))
 
 
 func _make_body(g: Dictionary) -> void:
