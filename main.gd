@@ -247,7 +247,6 @@ var gw_kills := 0
 var gw_steer := 0.0
 var gw_throttle := 0.0
 var gw_skids: Array = []
-var shake := 0.0
 var glow_tick := 0
 var gw_spawn_t := 0.0
 var gw_id_seq := 0
@@ -2686,9 +2685,7 @@ func _process(delta: float) -> void:
 			cam.position = me.pos
 	else:
 		cam.position = Vector2(MAP_W * 0.5, MAP_H * 0.5)
-	# screen shake + drift skid marks
-	shake = maxf(0.0, shake - delta * 2.2)
-	cam.offset = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * shake * 7.0
+	# drift skid marks
 	for i in range(gw_skids.size() - 1, -1, -1):
 		gw_skids[i][2] -= delta
 		if gw_skids[i][2] <= 0.0:
@@ -4981,7 +4978,6 @@ func _town_collide(v: Dictionary) -> void:
 	if into < 0.0:
 		v.speed *= 0.82
 		v.vp = (v.vp as Vector2) + nrm * absf(into) * 0.35
-		shake = maxf(shake, clampf(absf(into) / 500.0, 0.15, 0.9))
 		if absf(into) > 140.0 and v.hit_cd <= 0.0:
 			_gw_hurt(v, clampf((absf(into) - 120.0) * 0.05, 1.0, 12.0))
 			rpc_fx.rpc(1, v.pos, 0.0)
