@@ -111,7 +111,7 @@ const BUFFS := [
 	{"name": "Marksman", "desc": "+40% damage, tight aim, big mag, SHOTGUN (key 3)", "col": Color(1.0, 0.45, 0.3), "look": 1, "hack": 1.0, "hack_slow": 1.0, "hack_lives": 0, "speed": 1.0, "dmg": 1.4, "spread": 0.5, "mag": 6, "reload": 0.7, "vision": 1.0, "decoy_cd": 7.0, "car": 1.0, "silenced": false, "shotgun": true},
 	{"name": "Ghost", "desc": "Guards see you 35% less, SILENCED pistol", "col": Color(0.75, 0.55, 1.0), "look": 0, "hack": 1.0, "hack_slow": 1.0, "hack_lives": 0, "speed": 1.0, "dmg": 1.0, "spread": 1.0, "mag": 0, "reload": 1.0, "vision": 0.65, "decoy_cd": 7.0, "car": 1.0, "silenced": true, "shotgun": false},
 ]
-const GW_INTRO := "Sirens everywhere. Home is across town, and the only way into your garage is a hidden back lane. The police only chase what they can SEE: break their line of sight in the alleys, then drive in. The garage door stays locked while anyone is chasing you. If they watch you turn in, they follow."
+const GW_INTRO := "Sirens everywhere. Home is in the next city: take the highway south, cross the river bridge, then find the back lane to your garage. The police only chase what they can SEE: break their line of sight in the alleys, then drive in. The garage door stays locked while anyone is chasing you. If they watch you turn in, they follow."
 const LEVEL_NAMES := ["The Mansion", "The Docks", "The Casino", "The Freighter"]
 
 const CAMP_TITLES := [
@@ -4469,16 +4469,21 @@ func _draw_map_vehicles(c: Node2D, t: float) -> void:
 # =========================================================================
 const TT := 40
 const TCOLS := 96
-const TROWS := 64
+const TROWS := 96
 const TOWN_W := TCOLS * TT
 const TOWN_H := TROWS * TT
-const GARAGE_DOOR_X := 68
+const GARAGE_DOOR_X := 56
+const GARAGE_DOOR_Y := 84
 const TOWN_ROADS := [
 	[6, 4, 76, 4], [6, 20, 28, 4], [54, 20, 28, 4], [6, 36, 76, 4], [6, 52, 28, 4], [58, 52, 24, 4],
 	[6, 4, 4, 52], [30, 4, 4, 20], [30, 36, 4, 20], [54, 4, 4, 20], [54, 36, 4, 20], [78, 4, 4, 52],
 	# outer stubs: roads that lead out of town and end in a blockade (see TOWN_BLOCKS)
 	[3, 20, 3, 4], [3, 36, 3, 4], [82, 4, 6, 4], [82, 20, 6, 4], [82, 36, 6, 4],
 	[30, 2, 4, 2], [54, 2, 4, 2], [30, 56, 4, 2], [54, 56, 4, 2], [78, 56, 4, 2],
+	# the highway: leaves the city road, crosses the river bridge and reaches the next city
+	[34, 52, 12, 4], [40, 52, 6, 42],
+	# next city: avenues and connectors, the house district is down here
+	[6, 72, 78, 4], [6, 88, 78, 4], [12, 72, 4, 20], [66, 72, 4, 20],
 ]
 const MAIN_ROADS := 12
 # [x, y, w, h, type]  type: 0 police road block, 1 under construction, 2 bridge construction
@@ -4488,7 +4493,7 @@ const TOWN_BLOCKS := [
 	[30, 0, 4, 2, 1], [54, 0, 4, 2, 0],
 	[30, 58, 4, 3, 2], [54, 58, 4, 3, 1], [78, 58, 4, 3, 0],
 ]
-const TOWN_RIVERS := [[91, 0, 5, 64], [0, 61, 96, 3]]
+const TOWN_RIVERS := [[91, 0, 5, 96], [0, 61, 96, 3]]
 const TOWN_ALLEYS := [
 	[34, 13, 11, 2], [43, 13, 2, 12], [43, 23, 11, 2],
 	[18, 24, 2, 6], [18, 29, 12, 2], [28, 29, 2, 7],
@@ -4496,10 +4501,11 @@ const TOWN_ALLEYS := [
 	[24, 40, 2, 5], [16, 44, 10, 2], [16, 44, 2, 8],
 	[70, 8, 2, 5], [62, 12, 10, 2], [62, 12, 2, 8],
 	[60, 40, 2, 10], [60, 48, 8, 2],
+	[52, 84, 4, 6],
 ]
-const GARAGE_POCKET := [69, 46, 5, 5]
-const GARAGE_ZONE := [70, 47, 3, 3]
-const HOME_RECT := [62, 41, 15, 5]
+const GARAGE_POCKET := [57, 83, 5, 5]
+const GARAGE_ZONE := [58, 84, 3, 3]
+const HOME_RECT := [50, 78, 15, 5]
 const PARK_RECT := [35, 8, 18, 28]
 const GW_START := [[420.0, 205.0], [340.0, 275.0], [260.0, 205.0]]
 const TRAFFIC_COLS := [Color(0.65, 0.2, 0.2), Color(0.2, 0.4, 0.65), Color(0.25, 0.55, 0.3), Color(0.8, 0.65, 0.2), Color(0.5, 0.5, 0.55), Color(0.55, 0.3, 0.6)]
@@ -4588,8 +4594,8 @@ func _build_town() -> void:
 						town_mouths.append([_town_center(Vector2i(x, y)), Vector2(-d.x, -d.y)])
 	# intersections used as patrol nodes
 	town_nodes.clear()
-	for nx in [8, 32, 56, 80]:
-		for ny in [6, 22, 38, 54]:
+	for nx in [8, 14, 32, 42, 56, 68, 80]:
+		for ny in [6, 22, 38, 54, 74, 90]:
 			if town_kind[ny * TCOLS + nx] == 1:
 				town_nodes.append(Vector2i(nx, ny))
 	# buildings
@@ -4680,7 +4686,7 @@ func _town_path(a: AStarGrid2D, from_px: Vector2, to_px: Vector2) -> Array:
 func _town_solid(tx: int, ty: int) -> bool:
 	if tx < 0 or ty < 0 or tx >= TCOLS or ty >= TROWS:
 		return true
-	if tx == GARAGE_DOOR_X and (ty == 48 or ty == 49):
+	if tx == GARAGE_DOOR_X and (ty == GARAGE_DOOR_Y or ty == GARAGE_DOOR_Y + 1):
 		return not garage_open
 	return town_grid[ty * TCOLS + tx] == 1
 
@@ -5670,7 +5676,7 @@ func _draw_getaway(c: Node2D, t: float) -> void:
 		c.draw_rect(gz, Color(0.5, 0.5, 0.2, 0.25))
 		c.draw_rect(gz, Color(1, 0.9, 0.3, 0.6), false, 2.0)
 		_txt_c(c, gz.get_center().x, gz.position.y - 10.0, "GARAGE", 14, Color(1, 0.95, 0.5), 200.0)
-		var dr := Rect2(float(GARAGE_DOOR_X * TT), float(48 * TT), float(TT), float(2 * TT))
+		var dr := Rect2(float(GARAGE_DOOR_X * TT), float(GARAGE_DOOR_Y * TT), float(TT), float(2 * TT))
 		if garage_open:
 			c.draw_rect(dr, Color(0.1, 0.1, 0.12))
 			c.draw_rect(dr, Color(0.3, 1.0, 0.5, 0.8), false, 3.0)
@@ -6564,7 +6570,7 @@ func _draw_park(c: Node2D, view: Rect2, t: float) -> void:
 
 
 func _draw_minimap(c: Node2D) -> void:
-	var sc := 0.07
+	var sc := 0.045
 	var mw := TOWN_W * sc
 	var mh := TOWN_H * sc
 	var ox := 14.0
@@ -6588,7 +6594,7 @@ func _draw_minimap(c: Node2D) -> void:
 	for r in TOWN_ALLEYS:
 		var ar := _tile_rect(r)
 		var ac := ar.get_center()
-		if ac.distance_to(mypos) < 800.0 or (r[0] >= 60 and r[0] <= 61 and mypos.distance_to(_garage_center()) < 1400.0):
+		if ac.distance_to(mypos) < 800.0 or (ac.distance_to(_garage_center()) < 1400.0 and mypos.distance_to(_garage_center()) < 1400.0):
 			c.draw_rect(Rect2(ox + ar.position.x * sc, oy + ar.position.y * sc, maxf(ar.size.x * sc, 2.0), maxf(ar.size.y * sc, 2.0)), Color(1, 0.85, 0.3, 0.9))
 	var home := _tile_rect(HOME_RECT)
 	c.draw_rect(Rect2(ox + home.position.x * sc, oy + home.position.y * sc, home.size.x * sc, home.size.y * sc), Color(0.3, 0.5, 0.9))
