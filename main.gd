@@ -4777,7 +4777,7 @@ func _gw_make_vehicle(vid: int, kind: int, pos: Vector2, occ: Array) -> Dictiona
 		"speed": 0.0, "hp": hp, "maxhp": hp, "vp": Vector2.ZERO, "hit_cd": 0.0,
 		"vel": Vector2.ZERO, "drift": true,
 		"mass": 1.0 if kind == 0 else 0.5, "rad": 16.0 if kind == 0 else 10.0,
-		"driver": (occ[0] if not occ.is_empty() else -1), "seats": occ, "steer": 0.0, "throttle": 0.0, "finished": false, "dead": false,
+		"driver": (occ[0] if not occ.is_empty() else -1), "seats": occ, "steer": 0.0, "throttle": 0.0, "kb": false, "finished": false, "dead": false,
 	}
 
 
@@ -4898,7 +4898,8 @@ func _gw_local_update(_delta: float) -> void:
 		return
 	var steer := Input.get_axis("left", "right")
 	var thr := Input.get_axis("down", "up")
-	if touch_enabled and touch_joy_id != -1:
+	var using_touch := touch_enabled and touch_joy_id != -1
+	if using_touch:
 		steer = touch_joy_vector.x
 		thr = -touch_joy_vector.y
 	var aim_world := get_viewport().get_canvas_transform().affine_inverse() * touch_aim_pos if touch_enabled and touch_aim_id != -1 else get_global_mouse_position()
@@ -4906,12 +4907,15 @@ func _gw_local_update(_delta: float) -> void:
 	var fire := Input.is_action_pressed("fire")
 	me.aim = aim
 	me.fire = fire
+	# keyboard = car pedals + wheel, stick = point where you want to go
+	if absf(steer) > 0.01 or absf(thr) > 0.01:
+		v.kb = not using_touch
 	if is_host:
 		if v.driver == my_id:
 			v.steer = steer
 			v.throttle = thr
 	else:
-		rpc_gw_input.rpc_id(1, steer, thr, aim, fire)
+		rpc_gw_input.rpc_id(1, steer, thr, aim, fire, v.kb)
 
 
 # ----------------------------------------------------------- vehicle physics
@@ -5187,27 +5191,43 @@ func _gw_tick(dt: float) -> void:
 		var srate := 2.4 if is_car else 3.4
 		if drv != null:
 			top *= float(BUFFS[drv.buff].car)
-		# the stick/keys point where you want to go: the car turns toward that
-		# direction and accelerates, instead of always driving along its nose
-		var inp := Vector2.ZERO
-		if v.driver != -1:
-			inp = Vector2(v.steer, -v.throttle).limit_length(1.0)
-		if inp.length() > 0.15:
-			var diff := wrapf(inp.angle() - v.angle, -PI, PI)
-			var spd := absf(v.speed)
-			# you need some speed to turn, and turning tightens at low speed
-			var turn := srate * (0.4 + 0.6 * clampf(spd / 160.0, 0.0, 1.0)) / (1.0 + spd / 1200.0)
-			v.angle = wrapf(v.angle + clampf(diff, -turn * dt, turn * dt), -PI, PI)
-			if absf(diff) < PI * 0.6:
-				# engine pulls hardest from low speed, easing off near top speed
-				var pull := 1.0 - 0.5 * clampf(v.speed / top, 0.0, 1.0)
-				v.speed = minf(top, v.speed + acc * pull * dt * inp.length())
-			elif v.speed > 15.0:
-				v.speed = maxf(0.0, v.speed - 700.0 * dt)  # facing away: brake first
+		if v.kb:
+			# keyboard: real car - the pedals pull along the nose, the wheel steers
+			if v.throttle > 0.0:
+				v.speed = minf(top, v.speed + acc * dt)
+			elif v.throttle < 0.0:
+				if v.speed > 15.0:
+					v.speed = maxf(0.0, v.speed - 700.0 * dt)  # brake first
+				else:
+					v.speed = maxf(-120.0, v.speed - 420.0 * dt)  # then reverse
 			else:
-				v.speed = maxf(-110.0, v.speed - 380.0 * dt)  # then reverse
+				v.speed = move_toward(v.speed, 0.0, 90.0 * dt)  # coast
+			# you can turn while pulling away from a stop
+			var grip := clampf(maxf(absf(v.speed), 90.0 * absf(v.throttle)) / 160.0, 0.0, 1.0)
+			var steer_scale := 1.0 / (1.0 + absf(v.speed) / 900.0)
+			var dirn := 1.0 if v.speed >= 0.0 else -1.0
+			v.angle = wrapf(v.angle + v.steer * srate * grip * steer_scale * dirn * dt, -PI, PI)
 		else:
-			v.speed = move_toward(v.speed, 0.0, 130.0 * dt)  # engine braking
+			# touch stick: it points where you want to go and the car turns toward it
+			var inp := Vector2.ZERO
+			if v.driver != -1:
+				inp = Vector2(v.steer, -v.throttle).limit_length(1.0)
+			if inp.length() > 0.15:
+				var diff := wrapf(inp.angle() - v.angle, -PI, PI)
+				var spd := absf(v.speed)
+				# you need some speed to turn, and turning tightens at low speed
+				var turn := srate * (0.4 + 0.6 * clampf(spd / 160.0, 0.0, 1.0)) / (1.0 + spd / 1200.0)
+				v.angle = wrapf(v.angle + clampf(diff, -turn * dt, turn * dt), -PI, PI)
+				if absf(diff) < PI * 0.6:
+					# engine pulls hardest from low speed, easing off near top speed
+					var pull := 1.0 - 0.5 * clampf(v.speed / top, 0.0, 1.0)
+					v.speed = minf(top, v.speed + acc * pull * dt * inp.length())
+				elif v.speed > 15.0:
+					v.speed = maxf(0.0, v.speed - 700.0 * dt)  # facing away: brake first
+				else:
+					v.speed = maxf(-110.0, v.speed - 380.0 * dt)  # then reverse
+			else:
+				v.speed = move_toward(v.speed, 0.0, 130.0 * dt)  # engine braking
 		if v.speed > top:
 			v.speed = move_toward(v.speed, top, 200.0 * dt)
 		_gw_move(v, dt)
@@ -5513,7 +5533,7 @@ func rpc_gw_state(s: Dictionary) -> void:
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")
-func rpc_gw_input(steer: float, thr: float, aim: float, fire: bool) -> void:
+func rpc_gw_input(steer: float, thr: float, aim: float, fire: bool, kb: bool = false) -> void:
 	if not is_host or phase != Phase.GETAWAY:
 		return
 	var id := multiplayer.get_remote_sender_id()
@@ -5527,6 +5547,7 @@ func rpc_gw_input(steer: float, thr: float, aim: float, fire: bool) -> void:
 		if v.driver == id:
 			v.steer = clampf(steer, -1.0, 1.0)
 			v.throttle = clampf(thr, -1.0, 1.0)
+			v.kb = kb
 
 
 @rpc("any_peer", "call_remote", "reliable")
