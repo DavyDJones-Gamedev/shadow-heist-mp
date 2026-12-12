@@ -223,6 +223,8 @@ var mode := 1                # 0 = versus, 1 = campaign
 var mission := 0
 var level_idx := 0
 var best_mission := 0
+var level_plays := {}   # level index -> times started this session
+var play_count := 0     # attempt number of the current level
 var winner := -1
 var tick := 0
 var time_elapsed := 0.0
@@ -310,7 +312,7 @@ func _setup_touch_controls() -> void:
 
 func _touch_button_layout() -> Dictionary:
 	if phase == Phase.WON or phase == Phase.LOST:
-		if is_host:
+		if is_host or _online_room():
 			return {
 				"replay": Rect2(VIEW.x * 0.5 - 80.0, VIEW.y - 170.0, 68.0, 62.0),
 				"next": Rect2(VIEW.x * 0.5 + 12.0, VIEW.y - 170.0, 68.0, 62.0),
@@ -2436,7 +2438,10 @@ func _server_start_round() -> void:
 	_assign_roles()
 	var buffs := _roll_buffs()
 	_apply_buffs(buffs)
-	_load_level(_cur_level())
+	var lvl := _cur_level()
+	level_plays[lvl] = int(level_plays.get(lvl, 0)) + 1
+	play_count = int(level_plays[lvl])
+	_load_level(lvl)
 	var spawns := {}
 	for id in players:
 		spawns[id] = _spawn_world(players[id].team, players[id].idx)
@@ -2448,6 +2453,8 @@ func _server_start_round() -> void:
 		_announce("Mission %d: take the shard to the EXIT!" % (mission + 1))
 	else:
 		_announce("First team to bring the shard home wins!")
+	if play_count > 1:
+		_announce("Attempt %d - the guards moved their posts. Stay sharp." % play_count)
 	for bid in players:
 		if _is_dedicated_server() and bid == 1:
 			continue
@@ -2521,10 +2528,16 @@ func _spawn_guards() -> void:
 	var tier := _tier()
 	var sub := _sub()
 	var np := players.size()
-	var n := mini(guard_routes.size(), 2 + np * 2 + tier + sub)
-	var scale := 1.0 + 0.15 * float(np - 1) + 0.1 * float(sub) + 0.12 * float(tier)
+	# every new attempt reshuffles the posts and adds a few extra guards, so a
+	# retry never starts with the same guard in the same place as the first try
+	var routes := guard_routes.duplicate()
+	if play_count > 1:
+		routes.shuffle()
+	var extra := mini(play_count - 1, 3)
+	var n := mini(routes.size(), 2 + np * 2 + tier + sub + extra)
+	var scale := 1.0 + 0.15 * float(np - 1) + 0.1 * float(sub) + 0.12 * float(tier) + 0.12 * float(extra)
 	for i in n:
-		var route: Array = guard_routes[i]
+		var route: Array = routes[i]
 		var start := tile_center(route[0])
 		var hp := GUARD_HP * scale
 		guards.append({
@@ -2565,7 +2578,7 @@ func _end_round(team: int) -> void:
 func _dedicated_after_round() -> void:
 	if not _is_dedicated_server():
 		return
-	await get_tree().create_timer(10.0).timeout
+	await get_tree().create_timer(25.0).timeout
 	if _is_dedicated_server() and (phase == Phase.WON or phase == Phase.LOST):
 		_set_phase(Phase.LOBBY)
 		_broadcast_lobby()
@@ -2610,10 +2623,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				_take_wheel(my_id)
 			else:
 				rpc_take_wheel.rpc_id(1)
-	elif phase == Phase.LOST and is_host:
+	elif phase == Phase.LOST:
 		if event.is_action_pressed("reload"):
 			_do_replay()
-	elif phase == Phase.WON and is_host:
+	elif phase == Phase.WON:
 		if event.is_action_pressed("reload"):
 			_do_replay()
 		elif event.is_action_pressed("next_level"):
@@ -2622,6 +2635,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _do_replay() -> void:
 	if not is_host:
+		if _online_room():
+			rpc_request_round.rpc_id(1, 0)
 		return
 	if phase == Phase.WON:
 		_server_start_round()
@@ -2633,13 +2648,28 @@ func _do_replay() -> void:
 
 
 func _do_next() -> void:
-	if not is_host or phase != Phase.WON:
+	if not is_host:
+		if _online_room():
+			rpc_request_round.rpc_id(1, 1)
+		return
+	if phase != Phase.WON:
 		return
 	if mode == 1:
 		mission = mini(mission + 1, CAMPAIGN_LEN - 1)
 	else:
 		level_idx = (level_idx + 1) % LEVEL_COUNT
 	_server_start_round()
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_request_round(kind: int) -> void:
+	# any player may ask for a retry or for the next mission
+	if not is_host or (phase != Phase.WON and phase != Phase.LOST):
+		return
+	if kind == 1 and phase == Phase.WON:
+		_do_next()
+	else:
+		_do_replay()
 
 
 func _process(delta: float) -> void:
@@ -7245,7 +7275,7 @@ func _draw_hud(c: Node2D, t: float) -> void:
 		c.draw_rect(Rect2(0, 0, VIEW.x, VIEW.y), Color(0, 0, 0, 0.65))
 		_txt_c(c, VIEW.x * 0.5, 290, "THE POLICE GOT THERE FIRST", 52, Color(1.0, 0.3, 0.3), 1200.0)
 		_txt_c(c, VIEW.x * 0.5, 345, "Nobody reached a vehicle in time.", 20, Color.WHITE, 1200.0)
-		_txt_c(c, VIEW.x * 0.5, 410, "Host: press R to retry the mission" if is_host else "Waiting for the host...", 20, Color(1, 0.95, 0.6), 1200.0)
+		_txt_c(c, VIEW.x * 0.5, 410, "Press R to retry the mission" if (is_host or _online_room()) else "Waiting for the host...", 20, Color(1, 0.95, 0.6), 1200.0)
 	_draw_hack_overlay(c, t)
 
 	if phase == Phase.WON:
@@ -7261,5 +7291,5 @@ func _draw_hud(c: Node2D, t: float) -> void:
 			_txt_c(c, VIEW.x * 0.5, 270, "%s TEAM WINS!" % TEAM_NAME[clampi(winner, 0, 1)], 60, tc.lightened(0.2), 1200.0)
 			_txt_c(c, VIEW.x * 0.5, 330, "Time %d:%02d" % [floori(secs / 60.0), secs % 60], 20, Color(1, 1, 1), 1200.0)
 			_txt_c(c, VIEW.x * 0.5, 366, "Loot secured:  RED $%d    BLUE $%d" % [team_value[0], team_value[1]], 20, Color(1, 0.9, 0.4), 1200.0)
-		var again := "Host: R = replay    N = next" if is_host else "Waiting for the host..."
+		var again := "R = replay    N = next mission" if (is_host or _online_room()) else "Waiting for the host..."
 		_txt_c(c, VIEW.x * 0.5, 430, again, 20, Color(1, 0.95, 0.6), 1200.0)
