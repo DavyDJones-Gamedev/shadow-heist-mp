@@ -50,7 +50,7 @@ const MAP_W := COLS * TILE
 const MAP_H := ROWS * TILE
 const BASE_VIEW := Vector2i(1280, 704)
 var VIEW := Vector2i(1280, 704)
-const LEVEL_COUNT := 4
+const LEVEL_COUNT := 12
 const CAMPAIGN_LEN := 12
 const SAVE_PATH := "user://shadowheist.cfg"
 
@@ -112,7 +112,7 @@ const BUFFS := [
 	{"name": "Ghost", "desc": "Guards see you 35% less, SILENCED pistol", "col": Color(0.75, 0.55, 1.0), "look": 0, "hack": 1.0, "hack_slow": 1.0, "hack_lives": 0, "speed": 1.0, "dmg": 1.0, "spread": 1.0, "mag": 0, "reload": 1.0, "vision": 0.65, "decoy_cd": 7.0, "car": 1.0, "silenced": true, "shotgun": false},
 ]
 const GW_INTRO := "Sirens everywhere. Home is in the next city: take the highway south, cross the river bridge, then find the back lane to your garage. The police only chase what they can SEE: break their line of sight in the alleys, then drive in. The garage door stays locked while anyone is chasing you. If they watch you turn in, they follow."
-const LEVEL_NAMES := ["The Mansion", "The Docks", "The Casino", "The Freighter"]
+const LEVEL_NAMES := ["The Mansion", "The Docks", "The Casino", "The Freighter", "The Bank", "The Museum", "The Prison", "The Yacht", "The Train Depot", "The Penthouse", "The Catacombs", "The Fortress"]
 
 const CAMP_TITLES := [
 	"ACT I - The Manor: First Night", "ACT I - The Docks: Home Waters", "ACT I - The Casino: Dress Code",
@@ -1805,9 +1805,9 @@ func _refresh_lobby() -> void:
 	else:
 		head += "Connected. Waiting for the host to start..."
 	lobby_info.text = head
-	mode_btn.visible = is_host
+	mode_btn.visible = is_host or _online_room()
 	mode_btn.text = "Mode: STORY CAMPAIGN (co-op vs guards)" if camp else "Mode: TEAM VERSUS (Red vs Blue)"
-	level_btn.visible = is_host
+	level_btn.visible = is_host or _online_room()
 	if camp:
 		level_btn.text = "Mission %d/%d: %s  (click to change)" % [mission + 1, CAMPAIGN_LEN, CAMP_TITLES[mission]]
 	else:
@@ -1915,20 +1915,47 @@ func rpc_request_start() -> void:
 		_server_start_round()
 
 
+func _online_room() -> bool:
+	return multiplayer.multiplayer_peer is WebSocketMultiplayerPeer
+
+
 func _on_mode_pressed() -> void:
-	if not is_host:
+	if is_host:
+		_server_cycle_mode()
+	elif _online_room():
+		rpc_request_lobby.rpc_id(1, 0)
+
+
+func _on_level_pressed() -> void:
+	if is_host:
+		_server_cycle_level()
+	elif _online_room():
+		rpc_request_lobby.rpc_id(1, 1)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_request_lobby(kind: int) -> void:
+	# any player may pick the mode / mission in the lobby, the server applies it
+	if not is_host or phase != Phase.LOBBY:
 		return
+	if kind == 0:
+		_server_cycle_mode()
+	else:
+		_server_cycle_level()
+
+
+func _server_cycle_mode() -> void:
 	mode = 1 - mode
 	_rebalance_teams()
 	_load_level(_cur_level())
 	_broadcast_lobby()
 
 
-func _on_level_pressed() -> void:
-	if not is_host:
-		return
+func _server_cycle_level() -> void:
 	if mode == 1:
-		mission = (mission + 1) % (best_mission + 1)
+		# online rooms offer the whole campaign, offline is gated by progress
+		var maxm := CAMPAIGN_LEN if _online_room() else (best_mission + 1)
+		mission = (mission + 1) % maxm
 	else:
 		level_idx = (level_idx + 1) % LEVEL_COUNT
 	_load_level(_cur_level())
@@ -4834,8 +4861,12 @@ func _start_getaway() -> void:
 				occ.append(sid)
 		if occ.is_empty():
 			continue
-		var sp: Array = GW_START[li % 3]
-		vdata.append([i, vm.kind, Vector2(float(sp[0]), float(sp[1])), occ])
+		# every mission escapes from a different district, so the roads and
+		# surroundings of the chase change level by level
+		var r: Array = TOWN_ROADS[mission % MAIN_ROADS]
+		var anchor := _tile_rect(r).get_center()
+		var offs := [Vector2.ZERO, Vector2(-80.0, 70.0), Vector2(-160.0, 0.0)]
+		vdata.append([i, vm.kind, anchor + offs[li % 3], occ])
 		li += 1
 	for id in players:
 		players[id].seated = -1
