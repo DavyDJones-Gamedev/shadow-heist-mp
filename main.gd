@@ -1,6 +1,6 @@
 extends Node2D
 ## ==========================================================================
-##  HALLOW HEIST v3  -  online co-op campaign + 2-team versus
+##  PORT HALLOW HEIST v3  -  online co-op campaign + 2-team versus
 ##  Godot 4.2 or newer.  ONE script.  No image / sound files needed.
 ##
 ##  STORY CAMPAIGN (1-4 players, one crew vs the guards)
@@ -581,7 +581,7 @@ func _start_dedicated_server() -> void:
 	players[1].name = "Host"
 	_assign_roles()
 	_set_phase(Phase.LOBBY)
-	print("[SERVER] Hallow Heist dedicated server listening on WebSocket port %d" % port)
+	print("[SERVER] Port Hallow Heist dedicated server listening on WebSocket port %d" % port)
 
 
 func _auto_start_when_ready() -> void:
@@ -590,7 +590,7 @@ func _auto_start_when_ready() -> void:
 
 func _setup_window() -> void:
 	var w := get_window()
-	w.title = "Hallow Heist"
+	w.title = "Port Hallow Heist"
 	w.content_scale_size = BASE_VIEW
 	w.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	w.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
@@ -1675,7 +1675,7 @@ func _build_ui() -> void:
 	box.custom_minimum_size = Vector2(540, 0)
 	box.add_theme_constant_override("separation", 9)
 	margin.add_child(box)
-	box.add_child(_mk_label("HALLOW HEIST", 46))
+	box.add_child(_mk_label("PORT HALLOW HEIST", 46))
 	box.add_child(_mk_label("Four friends. One stolen harbor. A 12-mission story + 2-team versus.", 14))
 	box.add_child(HSeparator.new())
 
