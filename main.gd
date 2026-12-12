@@ -4514,6 +4514,8 @@ var town_grid := PackedByteArray()
 var town_kind := PackedByteArray()      # 0 solid, 1 road, 2 alley, 3 garage floor
 var town_cover := PackedByteArray()     # 1 building, 2 park
 var town_built := false
+var town_tex: Texture2D
+var town_vp: SubViewport
 var town_buildings: Array = []
 var town_trees: Array = []
 var town_mouths: Array = []
@@ -4632,6 +4634,7 @@ func _build_town() -> void:
 	_town_extras()
 	town_astar_roads = _town_make_astar(false)
 	town_astar_all = _town_make_astar(true)
+	_build_town_cache()
 
 
 func _town_make_astar(include_alleys: bool) -> AStarGrid2D:
@@ -5616,83 +5619,88 @@ func _tile_rect(r: Array) -> Rect2:
 	return Rect2(float(r[0] * TT), float(r[1] * TT), float(r[2] * TT), float(r[3] * TT))
 
 
-func _draw_getaway(c: Node2D, t: float) -> void:
-	var focus: Vector2 = _gw_cam_target()
-	var view := Rect2(focus - Vector2(1250.0, 720.0), Vector2(2500.0, 1440.0))
-	c.draw_rect(view.intersection(Rect2(-200.0, -200.0, TOWN_W + 400.0, TOWN_H + 400.0)), Color(0.2, 0.34, 0.18))
-	# central park
-	_draw_park(c, view, t)
-	_draw_rivers(c, view, t)
-	# roads
+func _build_town_cache() -> void:
+	if town_tex != null or _is_dedicated_server():
+		return
+	# bake the whole town once into a texture: the getaway then needs ONE draw
+	# call for the map instead of thousands every frame (big win on phones)
+	var res := 0.5
+	town_vp = SubViewport.new()
+	town_vp.size = Vector2i(int(TOWN_W * res), int(TOWN_H * res))
+	town_vp.transparent_bg = true
+	town_vp.disable_3d = true
+	town_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(town_vp)
+	var layer := DrawLayer.new()
+	layer.cb = _draw_town_static
+	layer.scale = Vector2(res, res)
+	town_vp.add_child(layer)
+	town_tex = town_vp.get_texture()
+
+
+func _draw_town_static(c: Node2D) -> void:
+	var view := Rect2(-260.0, -260.0, TOWN_W + 520.0, TOWN_H + 520.0)
+	c.draw_rect(view, Color(0.2, 0.34, 0.18))
+	_draw_park(c, view, 0.0)
+	_draw_rivers(c, view, 0.0)
 	for r in TOWN_ROADS:
-		var rr := _tile_rect(r)
-		if not view.intersects(rr):
-			continue
-		c.draw_rect(rr.grow(14.0), Color(0.58, 0.58, 0.55))
+		c.draw_rect(_tile_rect(r).grow(14.0), Color(0.58, 0.58, 0.55))
 	for r in TOWN_ROADS:
-		var rr2 := _tile_rect(r)
-		if not view.intersects(rr2):
-			continue
-		c.draw_rect(rr2, Color(0.2, 0.2, 0.23))
+		c.draw_rect(_tile_rect(r), Color(0.2, 0.2, 0.23))
 	for r in TOWN_ROADS:
 		var rr3 := _tile_rect(r)
-		if not view.intersects(rr3):
-			continue
 		var horiz: bool = r[2] > r[3]
 		if horiz:
 			var yc := rr3.position.y + rr3.size.y * 0.5
-			var xa := maxf(rr3.position.x, view.position.x)
-			var xb := minf(rr3.end.x, view.end.x)
-			c.draw_line(Vector2(xa, yc - 3.0), Vector2(xb, yc - 3.0), Color(1, 0.8, 0.1), 3.0)
-			c.draw_line(Vector2(xa, yc + 3.0), Vector2(xb, yc + 3.0), Color(1, 0.8, 0.1), 3.0)
-			c.draw_line(Vector2(xa, rr3.position.y + 6.0), Vector2(xb, rr3.position.y + 6.0), Color(1, 1, 1, 0.55), 2.0)
-			c.draw_line(Vector2(xa, rr3.end.y - 6.0), Vector2(xb, rr3.end.y - 6.0), Color(1, 1, 1, 0.55), 2.0)
+			c.draw_line(Vector2(rr3.position.x, yc - 3.0), Vector2(rr3.end.x, yc - 3.0), Color(1, 0.8, 0.1), 3.0)
+			c.draw_line(Vector2(rr3.position.x, yc + 3.0), Vector2(rr3.end.x, yc + 3.0), Color(1, 0.8, 0.1), 3.0)
+			c.draw_line(Vector2(rr3.position.x, rr3.position.y + 6.0), Vector2(rr3.end.x, rr3.position.y + 6.0), Color(1, 1, 1, 0.55), 2.0)
+			c.draw_line(Vector2(rr3.position.x, rr3.end.y - 6.0), Vector2(rr3.end.x, rr3.end.y - 6.0), Color(1, 1, 1, 0.55), 2.0)
 		else:
 			var xc := rr3.position.x + rr3.size.x * 0.5
-			var ya := maxf(rr3.position.y, view.position.y)
-			var yb := minf(rr3.end.y, view.end.y)
-			c.draw_line(Vector2(xc - 3.0, ya), Vector2(xc - 3.0, yb), Color(1, 0.8, 0.1), 3.0)
-			c.draw_line(Vector2(xc + 3.0, ya), Vector2(xc + 3.0, yb), Color(1, 0.8, 0.1), 3.0)
-			c.draw_line(Vector2(rr3.position.x + 6.0, ya), Vector2(rr3.position.x + 6.0, yb), Color(1, 1, 1, 0.55), 2.0)
-			c.draw_line(Vector2(rr3.end.x - 6.0, ya), Vector2(rr3.end.x - 6.0, yb), Color(1, 1, 1, 0.55), 2.0)
-	# back alleys (narrow, darker, with markings at the mouth)
+			c.draw_line(Vector2(xc - 3.0, rr3.position.y), Vector2(xc - 3.0, rr3.end.y), Color(1, 0.8, 0.1), 3.0)
+			c.draw_line(Vector2(xc + 3.0, rr3.position.y), Vector2(xc + 3.0, rr3.end.y), Color(1, 0.8, 0.1), 3.0)
+			c.draw_line(Vector2(rr3.position.x + 6.0, rr3.position.y), Vector2(rr3.position.x + 6.0, rr3.end.y), Color(1, 1, 1, 0.55), 2.0)
+			c.draw_line(Vector2(rr3.end.x - 6.0, rr3.position.y), Vector2(rr3.end.x - 6.0, rr3.end.y), Color(1, 1, 1, 0.55), 2.0)
 	for r in TOWN_ALLEYS:
-		var ar := _tile_rect(r)
-		if view.intersects(ar):
-			c.draw_rect(ar, Color(0.15, 0.15, 0.17))
+		c.draw_rect(_tile_rect(r), Color(0.15, 0.15, 0.17))
 	for m in town_mouths:
 		var mp: Vector2 = m[0]
-		if view.has_point(mp):
-			var md: Vector2 = m[1]
-			var perp := Vector2(-md.y, md.x)
-			for k in 2:
-				var base := mp + md * (6.0 + float(k) * 12.0)
-				c.draw_colored_polygon(PackedVector2Array([base + md * 8.0, base - md * 3.0 + perp * 9.0, base - md * 3.0 - perp * 9.0]), Color(1, 0.85, 0.2, 0.28))
-	_draw_town_roadwork(c, view, t)
-	# trees
+		var md: Vector2 = m[1]
+		var perp := Vector2(-md.y, md.x)
+		for k in 2:
+			var base := mp + md * (6.0 + float(k) * 12.0)
+			c.draw_colored_polygon(PackedVector2Array([base + md * 8.0, base - md * 3.0 + perp * 9.0, base - md * 3.0 - perp * 9.0]), Color(1, 0.85, 0.2, 0.28))
+	_draw_town_roadwork(c, view, 0.0)
 	for tr in town_trees:
 		var tp := Vector2(tr[0], tr[1])
-		if view.has_point(tp):
-			c.draw_circle(tp + Vector2(3, 4), float(tr[2]), Color(0, 0, 0, 0.25))
-			c.draw_circle(tp, float(tr[2]), Color(0.08, 0.28, 0.12))
-			c.draw_circle(tp + Vector2(-4, -3), float(tr[2]) * 0.78, Color(0.12, 0.38, 0.16))
-			c.draw_circle(tp + Vector2(-5, -6), float(tr[2]) * 0.46, Color(0.2, 0.5, 0.24))
-			c.draw_circle(tp + Vector2(3, 2), float(tr[2]) * 0.3, Color(0.1, 0.32, 0.14))
-	# buildings (rooftops)
+		c.draw_circle(tp + Vector2(3, 4), float(tr[2]), Color(0, 0, 0, 0.25))
+		c.draw_circle(tp, float(tr[2]), Color(0.08, 0.28, 0.12))
+		c.draw_circle(tp + Vector2(-4, -3), float(tr[2]) * 0.78, Color(0.12, 0.38, 0.16))
+		c.draw_circle(tp + Vector2(-5, -6), float(tr[2]) * 0.46, Color(0.2, 0.5, 0.24))
+		c.draw_circle(tp + Vector2(3, 2), float(tr[2]) * 0.3, Color(0.1, 0.32, 0.14))
 	_draw_town_buildings(c, view)
 	for tb in TOWN_BLOCKS:
-		var tbr := _tile_rect([tb[0], tb[1], tb[2], tb[3]])
-		if view.intersects(tbr.grow(160.0)):
-			_draw_blockade(c, tb, t)
-	# the garage
+		_draw_blockade(c, tb, 0.0)
+	var gp := _tile_rect(GARAGE_POCKET)
+	c.draw_rect(gp.grow(10.0), Color(0.3, 0.3, 0.32))
+	c.draw_rect(gp, Color(0.36, 0.36, 0.4))
+	var gz := _garage_zone_rect()
+	c.draw_rect(gz, Color(0.5, 0.5, 0.2, 0.25))
+	c.draw_rect(gz, Color(1, 0.9, 0.3, 0.6), false, 2.0)
+	_txt_c(c, gz.get_center().x, gz.position.y - 10.0, "GARAGE", 14, Color(1, 0.95, 0.5), 200.0)
+
+
+func _draw_getaway(c: Node2D, t: float) -> void:
+	var focus: Vector2 = _gw_cam_target()
+	var view := Rect2(focus - Vector2(1250.0, 720.0), Vector2(2500.0, 1440.0))
+	c.draw_rect(view, Color(0.2, 0.34, 0.18))
+	if town_tex != null:
+		c.draw_texture_rect(town_tex, Rect2(0.0, 0.0, TOWN_W, TOWN_H), false)
+	_draw_skids(c, view)
+	# the garage door opens and closes with the chase
 	var gp := _tile_rect(GARAGE_POCKET)
 	if view.intersects(gp.grow(60.0)):
-		c.draw_rect(gp.grow(10.0), Color(0.3, 0.3, 0.32))
-		c.draw_rect(gp, Color(0.36, 0.36, 0.4))
-		var gz := _garage_zone_rect()
-		c.draw_rect(gz, Color(0.5, 0.5, 0.2, 0.25))
-		c.draw_rect(gz, Color(1, 0.9, 0.3, 0.6), false, 2.0)
-		_txt_c(c, gz.get_center().x, gz.position.y - 10.0, "GARAGE", 14, Color(1, 0.95, 0.5), 200.0)
 		var dr := Rect2(float(GARAGE_DOOR_X * TT), float(GARAGE_DOOR_Y * TT), float(TT), float(2 * TT))
 		if garage_open:
 			c.draw_rect(dr, Color(0.1, 0.1, 0.12))
@@ -6399,7 +6407,7 @@ func _town_road_at(px: Vector2) -> bool:
 	return town_kind[t.y * TCOLS + t.x] == 1
 
 
-func _draw_town_roadwork(c: Node2D, view: Rect2, t: float) -> void:
+func _draw_skids(c: Node2D, view: Rect2) -> void:
 	# drift skid marks (fade out over time)
 	for sk in gw_skids:
 		if not view.has_point(sk[0]):
@@ -6407,6 +6415,9 @@ func _draw_town_roadwork(c: Node2D, view: Rect2, t: float) -> void:
 		var a: float = clampf(sk[2] / 3.5, 0.0, 1.0) * 0.4
 		var f := Vector2.from_angle(sk[1])
 		c.draw_line(sk[0] - f * 7.0, sk[0] + f * 7.0, Color(0.05, 0.05, 0.06, a), 3.0)
+
+
+func _draw_town_roadwork(c: Node2D, view: Rect2, t: float) -> void:
 	# worn asphalt, patches and cracks
 	for i in MAIN_ROADS:
 		var rr := _tile_rect(TOWN_ROADS[i])
