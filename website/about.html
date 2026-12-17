@@ -46,6 +46,21 @@
         <tr><td>Team versus</td><td>2-4</td><td>Two crews race for the same shard and carry it back to their own base.</td></tr>
       </table>
 
+      <h2>Design philosophy</h2>
+      <p>Three ideas shape every decision in Port Hallow Heist:</p>
+      <ul>
+        <li><b>The heist is the puzzle.</b> Guards, cameras, locked doors and loot weight are all pieces of the same question: how do we get in, get it, and get out? Every mechanic exists to give that question a new shape.</li>
+        <li><b>Friends make it better, not required.</b> The whole campaign plays solo. Multiplayer adds voices, chaos and someone to blame when the alarm goes off.</li>
+        <li><b>Respect the player's time.</b> No download, no account, no tutorial dungeon. The game starts when you press play, and a mission is a mission - not a grind.</li>
+      </ul>
+
+      <h2>The tech behind it</h2>
+      <ul>
+        <li><b>Engine:</b> Godot, exported to run natively in the browser via WebAssembly - the same build runs on desktop and mobile.</li>
+        <li><b>Multiplayer:</b> private rooms over WebSocket, hosted on a small Node.js backend. Each room is isolated, and the room list is never public - your code is the invitation.</li>
+        <li><b>Hosting:</b> the game and this website run together on a free-tier cloud server, which is why the first visit after a quiet night can take a moment to wake up.</li>
+      </ul>
+
       <h2>Made independently</h2>
       <p>Port Hallow Heist is an independent project built with the open-source Godot engine and a small Node.js multiplayer backend. It is developed in the open spirit of classic heist films and games: a crew, a plan, and everything going wrong at the perfect moment.</p>
       <p>The game is free to play. Later, optional ads may appear on this website to support development - never paywalls or forced purchases.</p>
@@ -56,7 +71,7 @@
   </main>
   <footer>
     <a class="brand" href="/"><span class="brand-mark">PH</span><span>PORT HALLOW <b>HEIST</b></span></a>
-    <nav class="foot-nav"><a href="/about">About</a><a href="/how-to-play">How to play</a><a href="/devlog">Devlog</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/contact">Contact</a></nav>
+    <nav class="foot-nav"><a href="/about">About</a><a href="/how-to-play">How to play</a><a href="/missions">Missions</a><a href="/devlog">Devlog</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/contact">Contact</a></nav>
     <span>AN INDIE GAME PROJECT · PORT HALLOW</span>
     <a href="#top">BACK TO TOP ↑</a>
   </footer>

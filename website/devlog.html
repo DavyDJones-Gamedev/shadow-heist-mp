@@ -36,13 +36,25 @@
       <p>A stealth game needs precision, and a phone has no mouse. The answer was to give touch players the same verbs as desktop players - use, reload, sneak, decoy, smoke, medkit, grab - as real buttons instead of hiding half the game behind gestures. The joystick moves, the right side aims and fires, and the E button behaves exactly like the E key, including holding it to revive a teammate.</p>
       <p>The game now fills the whole screen in landscape, and the interface is laid out from the real screen size instead of a fixed canvas, so wide phones don't get black bars on the sides. Rotate the phone, and the harbor rotates with you.</p>
 
+      <h2>The knife throw - Dec 12, 2026</h2>
+      <p>The knife was always the quiet weapon, but it asked you to walk into a guard's face to use it. So now it can leave your hand: if nothing is in stabbing range, the knife flies in a narrow cone in the direction you aim - and one clean throw drops a guard. It checks line of sight, so you can't knife someone through a wall, and a throw costs more cooldown than a stab, because a silent ranged kill should be a skill shot and not a machine gun.</p>
+      <p>The whole thing is server-side, so it behaves identically solo, in co-op and in multiplayer. It is a small feature, but it changed how the Docks play: you can now clear a pier watch from cover without ever being seen.</p>
+
+      <h2>Driving that feels like driving - Dec 10, 2026</h2>
+      <p>The getaway used to feel like moving a picture: the car turned instantly and stopped on a coin. Real cars have weight, and weight is what makes a chase tense. So the driving model got inertia, actual braking, drift when you turn too hard at speed, and skid marks that tell you when you are sliding. The keyboard layout is now W/S for throttle and brake, A/D for steering, which matches how everyone already thinks about driving.</p>
+      <p>We also removed the screen shake on crashes. It read as "exciting" for about ten seconds and then as "why can't I see". A crash now costs you speed and control - the punishment is mechanical instead of visual.</p>
+
+      <h2>Baking the town into a texture - Dec 8, 2026</h2>
+      <p>The getaway town is big. Drawing every road, building, lamp and rooftop every frame was the single most expensive thing the game did - and it was pure waste, because the town never changes during a chase. So we render the static town once into a cached texture, then the game just blits that texture and draws the movers (cars, police, players) on top.</p>
+      <p>The result: the chase holds its frame rate on phones that used to stutter, and the night city looks exactly the same. The lesson is the oldest one in game development - if it doesn't move, don't draw it twice.</p>
+
       <h2>What's next</h2>
       <p>Balance passes on the later missions, more polish for the getaway driving, and whatever the community reports first. The best bug reports come from people who actually played the thing - so <a href="/contact">tell us what broke</a>.</p>
     </div>
   </main>
   <footer>
     <a class="brand" href="/"><span class="brand-mark">PH</span><span>PORT HALLOW <b>HEIST</b></span></a>
-    <nav class="foot-nav"><a href="/about">About</a><a href="/how-to-play">How to play</a><a href="/devlog">Devlog</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/contact">Contact</a></nav>
+    <nav class="foot-nav"><a href="/about">About</a><a href="/how-to-play">How to play</a><a href="/missions">Missions</a><a href="/devlog">Devlog</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/contact">Contact</a></nav>
     <span>AN INDIE GAME PROJECT · PORT HALLOW</span>
     <a href="#top">BACK TO TOP ↑</a>
   </footer>
